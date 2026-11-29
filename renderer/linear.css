@@ -88,6 +88,8 @@ body.style-linear #statusBar { height: 28px; padding: 0 16px; font-size: 12px; c
 /* ---------- estrutura: painéis planos separados por borda (sem "cartões" flutuando) ---------- */
 html:not(.mobile) body.style-linear #app { grid-template-columns: 296px minmax(0, 1fr) 300px; }
 @media (max-width: 1280px) { html:not(.mobile) body.style-linear #app { grid-template-columns: 272px minmax(0, 1fr) 272px; } }
+@media (max-width: 1100px) { html:not(.mobile) body.style-linear #app { grid-template-columns: 248px minmax(0, 1fr) 240px; } }
+@media (max-width: 980px) { html:not(.mobile) body.style-linear #app { grid-template-columns: 224px minmax(0, 1fr) 216px; } html:not(.mobile) body.style-linear #servers { width: 56px; } }
 body.style-linear #side { background: var(--panel); border-right: 1px solid var(--line); border-radius: 0; }
 body.style-linear #center { background: var(--bg); border-radius: 0; }
 body.style-linear #right { background: var(--panel); border-left: 1px solid var(--line); border-radius: 0; }

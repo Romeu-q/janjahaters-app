@@ -757,6 +757,20 @@
       <div class="sources" id="sources"></div>
     </div>
     <div class="sq">
+      <div class="sq-simple" role="radiogroup" aria-labelledby="sqSimpleLbl">
+        <span class="sq-simple-lbl" id="sqSimpleLbl">Qualidade</span>
+        <div class="sq-cards" id="sqCards">
+          <label class="sq-card"><input type="radio" name="sqq" value="auto"><b>Automático</b><span id="sqAutoSub">Ajustado ao seu PC</span></label>
+          <label class="sq-card"><input type="radio" name="sqq" value="light"><b>Leve</b><span>Internet ou PC fraco · 720p</span></label>
+          <label class="sq-card"><input type="radio" name="sqq" value="games"><b>Jogos</b><span>Movimento liso · 1080p 60</span></label>
+          <label class="sq-card"><input type="radio" name="sqq" value="text"><b>Texto</b><span>Código e slides nítidos</span></label>
+        </div>
+        <p class="muted small sq-custom-note" id="sqCustomNote" hidden>Você está usando uma configuração personalizada (em Opções avançadas).</p>
+        <p class="muted small stream-audio-note"><i data-icon="volume-2" class="sm"></i>O som do PC vai junto. A call e a música do janja não vão.</p>
+      </div>
+      <details class="sq-adv" id="sqAdv">
+        <summary>Opções avançadas</summary>
+        <div class="sq-adv-body">
       <label>Predefinição
         <select id="sqPreset">
           <option value="auto">Automático · escolhido pelo seu PC (recomendado)</option>
@@ -797,7 +811,6 @@
         <small class="muted">No 0 fica automático pela resolução e fps. Mais alto = mais nítido, mas precisa de upload bom (cada amigo assistindo usa essa taxa).</small>
       </label>
       <input type="checkbox" id="streamAudio" checked hidden>
-      <p class="stream-audio-note"><i data-icon="volume-2" class="sm"></i>O som do PC sempre vai junto: o jogo e os outros programas. A call e a música do janjahaters nunca vão.</p>
       <label>Qualidade do som da stream
         <select id="sqAudioRate">
           <option value="96">Leve · 96 kbps</option>
@@ -806,6 +819,8 @@
           <option value="256">Máxima · 256 kbps</option>
         </select>
       </label>
+        </div>
+      </details>
       <div class="sq-live" id="sqLive" hidden></div>
     </div>
     <menu><button class="ghost" data-close>Cancelar</button><button class="primary" id="btnGoLive" disabled>Transmitir</button></menu>

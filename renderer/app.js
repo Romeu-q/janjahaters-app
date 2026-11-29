@@ -2673,6 +2673,24 @@ function readQualityForm() {
     audioRate: Number($('#sqAudioRate').value),
   };
 }
+// Cartões de qualidade (a versão simples da janela): cada um é uma predefinição. Qualquer outra escolha
+// (feita em Opções avançadas) aparece como "personalizada" e nenhum cartão fica marcado.
+function syncQualityCards() {
+  const key = $('#sqPreset').value;
+  let any = false;
+  for (const r of $$('#sqCards input')) {
+    r.checked = r.value === key;
+    any ||= r.checked;
+  }
+  $('#sqCustomNote').hidden = any;
+  const a = STREAM_PRESETS.auto;
+  $('#sqAutoSub').textContent = a ? `Ajustado ao seu PC · ${a.res ? a.res + 'p' : 'tela'} ${a.fps}` : 'Ajustado ao seu PC';
+}
+for (const r of $$('#sqCards input'))
+  r.addEventListener('change', () => {
+    $('#sqPreset').value = r.value;
+    $('#sqPreset').onchange();
+  });
 function fillQualityForm(q) {
   $('#sqPreset').value = q.preset;
   fillSelect($('#sqRes'), RES_OPTS, q.res);
@@ -2688,6 +2706,7 @@ function fillQualityForm(q) {
   $('#sqAudioRate').value = String(q.audioRate || 192);
   syncNetUi();
   renderRateLabel();
+  syncQualityCards();
 }
 function renderRateLabel() {
   const q = readQualityForm();
@@ -2712,6 +2731,7 @@ for (const id of ['#sqRes', '#sqFps', '#sqCodec', '#sqMode', '#sqRate']) {
     const match = Object.entries(STREAM_PRESETS).find(([, p]) => p.res === q.res && p.fps === q.fps && p.rate === q.rate && p.codec === q.codec && p.mode === q.mode);
     $('#sqPreset').value = match ? match[0] : 'custom';
     renderRateLabel();
+    syncQualityCards();
   });
 }
 
@@ -2735,6 +2755,7 @@ function openStreamDlg(mode) {
   $('#btnGoLive').disabled = !sqAdjust && isDesktop;
   $('#streamDlg [data-close]').textContent = sqAdjust ? 'Fechar' : 'Cancelar';
   fillQualityForm(settings.stream);
+  $('#sqAdv').open = false; // começa simples; quem quiser abre
   $('#sqLive').hidden = !sqAdjust;
   openDialog($('#streamDlg'));
   if (sqAdjust) startLiveStats();
