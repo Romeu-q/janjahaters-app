@@ -384,7 +384,7 @@ function setupAutoUpdate() {
     sendAll('update-error', String(err?.message || err));
   });
   setTimeout(() => checkForUpdates().catch(() => {}), 4000);
-  setInterval(() => checkForUpdates().catch(() => {}), 6 * 3600e3);
+  setInterval(() => checkForUpdates().catch(() => {}), 15 * 60e3); // procura versão nova a cada 15 min (só avisa, não baixa)
 }
 // resposta: { status: 'dev' | 'latest' | 'downloading' | 'ready', version }
 async function checkForUpdates() {

@@ -6977,6 +6977,7 @@ let roleEditing = null;
 function renderAdmin() {
   const box = $('#srvAdmin');
   if (!box) return;
+  syncRpgVisibility();
   const owner = groupOwner();
   const ownerName = owner && knownUsers().find((u) => u.id === owner)?.name;
   const parts = [];
@@ -8329,6 +8330,29 @@ function showAvailable(version) {
   $('#tbUpdate').classList.add('avail');
   $('#tbUpdateText').textContent = `Atualizar para a ${version}`;
   if (first) toast(`Tem uma versão nova do janja (${version}). Clique em "Atualizar" lá em cima quando quiser.`);
+  if (first) askUpdate(version);
+}
+// Caixa avisando da versão nova (uma vez por versão). Não obriga: "Agora não" fecha e o botão de cima continua lá.
+function askUpdate(version) {
+  if (store.get('updAsked', '') === version) return;
+  store.set('updAsked', version);
+  const dlg = document.createElement('dialog');
+  dlg.className = 'upd-dlg';
+  const later = el('button', 'ghost', 'Agora não');
+  const go = el('button', 'primary', 'Atualizar');
+  later.type = go.type = 'button';
+  const menu = document.createElement('menu');
+  menu.append(later, go);
+  dlg.append(el('h2', '', 'Tem atualização do janja'), el('p', 'muted', `A versão ${version} está disponível. Atualize quando for melhor para você: nada muda até você clicar em Atualizar.`), menu);
+  document.body.append(dlg);
+  const done = () => (closeDialog(dlg), setTimeout(() => dlg.remove(), 400));
+  later.onclick = done;
+  dlg.addEventListener('cancel', () => setTimeout(() => dlg.remove(), 400));
+  go.onclick = () => {
+    done();
+    $('#tbUpdate').click();
+  };
+  openDialog(dlg);
 }
 $('#tbUpdate').onclick = async () => {
   if (updState === 'available' && window.desk?.downloadUpdate) {
@@ -9084,6 +9108,7 @@ window.addEventListener('beforeunload', () => {
 window.__toca = {
   sfx,
   toneFile,
+  showAvailable: (v) => showAvailable(v),
   peers,
   C,
   recs,
@@ -9871,7 +9896,18 @@ $('#ctlCam').onclick = toggleCam;
 // O dono do servidor é o Mestre: é ele quem liga a mesa (grp.rpg). Fichas (rpgc), tokens (rpgk), a cena (rpgs) e
 // as rolagens (rpgr) são registros do grupo, assinados e replicados como o resto.
 const RPG = { ctl: null, loading: null, data: null, open: false };
-const isRpgEnabled = () => !!recs.get('grp')?.rpg;
+const isRpgEnabled = () => !!recs.get('grp')?.rpg && !recs.get('grp')?.rpgHide; // escondida pelo dono = desligada
+// o dono pode esconder a mesa do servidor inteiro (grp.rpgHide)
+const rpgHidden = () => !!grpRec()?.rpgHide;
+function setRpgHidden(hide) {
+  if (!canToggleServerRpg()) return toast('Só o dono do servidor liga ou desliga a mesa de RPG');
+  const g = grpRec();
+  put({ ...g, k: 'grp', id: 'grp', owner: g.owner || me.id, rpgHide: !!hide }); // a mesa aberta/fechada fica como estava: ao religar, volta igual
+  if (hide && RPG.open) closeRpgSession(true);
+  syncRpgVisibility();
+  toast(hide ? 'Mesa de RPG desativada neste servidor' : 'Mesa de RPG ativada neste servidor');
+}
+$('#srvRpgOn').onchange = () => setRpgHidden(!$('#srvRpgOn').checked);
 function canToggleServerRpg() {
   const owner = groupOwner();
   return owner ? owner === me.id : canClaimOwner(me.id);
@@ -9934,6 +9970,7 @@ const rpgApi = {
   endSession: () => confirm('Encerrar a sessão de RPG? As fichas e o mapa ficam guardados.') && setServerRpg(false),
 };
 async function openRpgSession() {
+  if (rpgHidden()) return toast('A mesa de RPG está desativada neste servidor');
   if (!isRpgEnabled() && !canToggleServerRpg()) return toast('A mesa de RPG não está aberta neste servidor');
   setPane('center');
   for (const id of ['#textView', '#voiceView', '#viewHead']) $(id).hidden = true;
@@ -9984,7 +10021,10 @@ function closeRpgSession(back = true) {
 }
 function syncRpgVisibility() {
   const on = isRpgEnabled();
-  const show = on || canToggleServerRpg();
+  const show = !rpgHidden() && (on || canToggleServerRpg());
+  $('#srvRpgBox').hidden = !canToggleServerRpg();
+  $('#srvRpgOn').checked = !rpgHidden();
+  if (rpgHidden() && RPG.open) return closeRpgSession(true);
   for (const b of $$('[data-rpg-session], #ctlRpg')) {
     b.hidden = !show;
     b.classList.toggle('on', RPG.open || on);
