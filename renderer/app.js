@@ -8426,6 +8426,8 @@ function askUpdate(version) {
 }
 $('#tbUpdate').onclick = async () => {
   if (updState === 'available' && window.desk?.downloadUpdate) {
+    // baixou, reinicia sozinho: na call, avisa antes (volta para a call depois)
+    if (!isMobile && C.ch && !(await askConfirm('Atualizar agora?\n\nO app baixa a versão nova e reinicia sozinho, voltando para a call.', { ok: 'Atualizar' }))) return;
     updState = 'downloading';
     $('#tbUpdateText').textContent = 'Baixando…';
     try {
@@ -8501,7 +8503,14 @@ if (window.desk?.appInfo) {
     setUpdStatus(`Baixando atualização… ${pct}%`);
     if (updState === 'downloading') $('#tbUpdateText').textContent = `Baixando… ${pct}%`;
   });
-  window.desk.onUpdateReady((v) => toast(`Versão ${v} baixada. Clique em "Reiniciar" lá em cima quando quiser.`));
+  // terminou de baixar: reinicia sozinho na versão nova (e volta para a call, se estava numa)
+  window.desk.onUpdateReady((v) => {
+    if (VISIT || isMobile) return; // a página principal é quem reinicia; no Android quem instala é a pessoa
+    toast(`Versão ${v} baixada. Reiniciando…`);
+    keepRejoin = true;
+    saveRejoin();
+    setTimeout(() => window.desk.installUpdate(), 1500);
+  });
   window.desk.onUpdateError?.((msg) => {
     if (updState !== 'downloading') return;
     updState = 'available';
