@@ -141,7 +141,9 @@ const randId = (n = 8) => [...crypto.getRandomValues(new Uint8Array(n))].map((b)
 const COLORS = ['#ff7a1a', '#4fd18b', '#3aa8f0', '#b07cff', '#f05454', '#f2c94c', '#ff6fb5', '#2ec4b6'];
 const EMOJIS = ['😂', '🤣', '😭', '😎', '🤔', '😡', '🥲', '😏', '👍', '👎', '❤️', '🔥', '💀', '🎉', '👀', '🙏', '💯', '🤡', '🫡', '👏', '🍕', '🎮', '🎧', '🎵'];
 const isDesktop = !!window.desk;
-const isMobile = window.desk?.platform === 'android'; // app Android (mobile/bridge.js)
+// app Android (mobile/bridge.js); ?mobile=1 abre o layout de celular no PC (só para testar o visual)
+const isMobile = window.desk?.platform === 'android' || new URLSearchParams(location.search).has('mobile');
+if (isMobile) document.documentElement.classList.add('mobile'); // no Android o bridge.js já marca
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const cleanName = (s) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, 32);
 const cleanColor = (c) => (/^#[0-9a-f]{6}$/i.test(c) ? c : COLORS[0]);
@@ -288,6 +290,41 @@ function hardClose(dlg) {
   dlg.style.transform = '';
   dlg.dataset.closing = '';
 }
+// Confirmação dentro do app (no lugar do confirm() nativo, que congela a janela inteira até responder).
+// askConfirm(texto, { title, ok, cancel, danger }) → Promise<boolean>
+function askConfirm(text, opts = {}) {
+  return new Promise((done) => {
+    const dlg = document.createElement('dialog');
+    dlg.className = 'confirm-dlg';
+    const [first, ...rest] = String(text).split('\n\n');
+    const title = opts.title || first;
+    const body = opts.title ? String(text) : rest.join('\n\n');
+    const cancel = el('button', 'ghost', opts.cancel || 'Cancelar');
+    const ok = el('button', 'primary' + (opts.danger ? ' danger' : ''), opts.ok || 'Confirmar');
+    cancel.type = ok.type = 'button';
+    const menu = document.createElement('menu');
+    menu.append(cancel, ok);
+    dlg.append(el('h2', '', title));
+    if (body) dlg.append(el('p', 'muted confirm-text', body));
+    dlg.append(menu);
+    document.body.append(dlg);
+    let answered = false;
+    const finish = (v) => {
+      if (answered) return;
+      answered = true;
+      closeDialog(dlg);
+      setTimeout(() => dlg.remove(), 400);
+      done(v);
+    };
+    cancel.onclick = () => finish(false);
+    ok.onclick = () => finish(true);
+    dlg.addEventListener('cancel', (e) => (e.preventDefault(), finish(false)));
+    dlg.addEventListener('close', () => finish(false));
+    openDialog(dlg);
+    (opts.danger ? cancel : ok).focus(); // em ação perigosa, Enter não apaga sem querer
+  });
+}
+window.askConfirm = askConfirm;
 function openDialog(dlg) {
   for (const other of document.querySelectorAll('dialog[open]')) {
     if (other !== dlg && (other.dataset.closing || Number(getComputedStyle(other).opacity) < 0.05)) hardClose(other);
@@ -406,8 +443,15 @@ if ((settings.nsVersion || 0) < 5 || settings.noise === 'janja') {
   store.set('settings', settings);
 }
 // aparência (só deste PC) e plugins ligados
-const LOOK_DEFAULTS = { style: 'bolha', theme: 'padrao', accent: '', bg: '', dim: 50, blur: 0, glass: 25, font: 100, family: '', radius: '', compact: false, noAnim: false, noFx: false, css: '', themes: [], room: !isMobile };
+const LOOK_DEFAULTS = { style: 'linear', theme: 'linear', accent: '', bg: '', dim: 50, blur: 0, glass: 25, font: 100, family: '', radius: '', compact: false, noAnim: false, noFx: false, css: '', themes: [], room: !isMobile };
 settings.look = { ...LOOK_DEFAULTS, ...settings.look };
+// 3.0: o visual "Nítido" vira o padrão. Quem estava no padrão antigo (Bolha + tema Janja) passa uma vez;
+// quem escolheu outro estilo ou tema continua com o seu.
+if (!(settings.lookV >= 1)) {
+  if (settings.look.style === 'bolha') settings.look.style = 'linear';
+  if (settings.look.theme === 'padrao') settings.look.theme = 'linear';
+  settings.lookV = 1;
+}
 settings.plugins = { ...settings.plugins };
 settings.gate = { on: true, auto: true, db: -50, impact: true, ...settings.gate }; // sensibilidade do mic e anti-impacto
 settings.localMute = { ...settings.localMute }; // uid -> silenciado só para mim
@@ -4213,7 +4257,7 @@ function renderSounds() {
       del.append(icon('x', 'sm'));
       del.onclick = (e) => {
         e.stopPropagation();
-        if (confirm(`Apagar o som "${rec.name}" para todo mundo?`)) put({ ...rec, del: true });
+        askConfirm(`Apagar o som "${rec.name}" para todo mundo?`, { ok: 'Apagar', danger: true }).then((y) => y && put({ ...rec, del: true }));
       };
       b.append(del);
       // baixa antes para tocar na hora
@@ -4966,7 +5010,7 @@ function editLast(field, box, e) {
 
 async function deleteMessage(m, skipConfirm) {
   if (m.uid !== me.id && !(chCan(me.id, m.ch, P.ManageMessages) && outranks(me.id, m.uid))) return;
-  if (!skipConfirm && !confirm('Apagar esta mensagem para todo mundo?')) return;
+  if (!skipConfirm && !(await askConfirm('Apagar esta mensagem para todo mundo?', { ok: 'Apagar', danger: true }))) return;
   for (const n of $$(`.msg[data-id="${m.id}"]`)) animate(n, { opacity: 0, x: -12 }, { duration: 0.15 });
   await new Promise((r) => setTimeout(r, 160));
   put({ ...m, text: '', att: [], del: true });
@@ -5480,14 +5524,14 @@ function profileCard(user, prof = profileOf(user.id), opts = {}) {
       const k = el('button', 'ghost sm');
       k.type = 'button';
       k.append(icon('user-minus', 'sm'), document.createTextNode('Expulsar (10 min)'));
-      k.onclick = () => confirm(`Expulsar ${user.name} por 10 minutos?`) && banUser(user, 10 * 60_000);
+      k.onclick = async () => (await askConfirm(`Expulsar ${user.name} por 10 minutos?`, { ok: 'Expulsar', danger: true })) && banUser(user, 10 * 60_000);
       mod.append(k);
     }
     if (iCan(P.BanMembers)) {
       const b = el('button', 'ghost sm danger-text');
       b.type = 'button';
       b.append(icon('ban', 'sm'), document.createTextNode('Banir'));
-      b.onclick = () => confirm(`Banir ${user.name} do grupo?`) && banUser(user);
+      b.onclick = async () => (await askConfirm(`Banir ${user.name} do grupo?`, { ok: 'Banir', danger: true })) && banUser(user);
       mod.append(b);
     }
     body.append(mod);
@@ -6734,7 +6778,7 @@ $('#viewTitle').onclick = $('#btnRenameCh').onclick = () => {
   if (c) openChannelDialog(c.type, c);
 };
 const fixName = (type, name) => (type === 'text' ? name.toLowerCase().replace(/\s+/g, '-') : name).slice(0, 40);
-$('#chDlgSave').onclick = () => {
+$('#chDlgSave').onclick = async () => {
   const name = cleanName($('#chDlgName').value.slice(0, 40));
   if (!name) {
     chDlgTab('geral');
@@ -6742,7 +6786,7 @@ $('#chDlgSave').onclick = () => {
   }
   const { type, existing, ow } = chDlgState;
   if ((ow['@all']?.d || 0) & VIEW && roleList().length && !Object.entries(ow).some(([k, v]) => k !== '@all' && v.a & VIEW)) {
-    if (!confirm('Ninguém além do dono vai ver este canal (nenhum cargo com "Ver o canal"). Salvar assim?')) return;
+    if (!(await askConfirm('Salvar o canal escondido de todo mundo?\n\nNinguém além do dono vai ver este canal: nenhum cargo tem "Ver o canal".', { ok: 'Salvar assim' }))) return;
   }
   const cat = $('#chDlgCat').value || null;
   const extra = { ow: Object.keys(ow).length ? ow : undefined, roles: undefined };
@@ -6772,16 +6816,16 @@ $('#chDlgSave').onclick = () => {
 $('#chDlgName').onkeydown = (e) => {
   if (e.key === 'Enter') $('#chDlgSave').click();
 };
-$('#chDlgDelete').onclick = () => {
+$('#chDlgDelete').onclick = async () => {
   const c = chDlgState.existing;
   if (chDlgState.type === 'cat') {
-    if (!confirm(`Apagar a categoria "${c.name}"? Os canais dela continuam, sem categoria.`)) return;
+    if (!(await askConfirm(`Apagar a categoria "${c.name}"?\n\nOs canais dela continuam, sem categoria.`, { ok: 'Apagar', danger: true }))) return;
     put({ ...c, del: true });
     return closeDialog($('#channelDlg'));
   }
   if (c.type === 'text' && channels('text').length <= 1) return toast('O grupo precisa de pelo menos um canal de texto');
   if (c.type === 'voice' && voiceMembers(c.id).some((m) => m.key !== 'dj')) return toast('Tem gente nesse canal de voz');
-  if (!confirm(`Apagar "${c.name}"?`)) return;
+  if (!(await askConfirm(`Apagar o canal "${c.name}"?\n\nAs mensagens dele somem para todo mundo.`, { ok: 'Apagar', danger: true }))) return;
   put({ ...c, del: true });
   closeDialog($('#channelDlg'));
 };
@@ -6901,7 +6945,7 @@ async function rekeyGroup() {
     `Trocar o código do grupo?\n\n${ok.length} pessoa(s) recebem o código novo automaticamente.` +
     (left.length ? `\n\nSem a versão nova (vão precisar de um convite novo): ${left.map((u) => u.name).join(', ')}` : '') +
     '\n\nQuem está banido fica de fora. O convite antigo para de funcionar.';
-  if (!confirm(msg)) return;
+  if (!(await askConfirm(msg, { ok: 'Trocar o código' }))) return;
   const key = newKey();
   const keys = {};
   for (const u of ok) keys[u.id] = await ident.seal(dm.dhOf(u.id), key);
@@ -6997,7 +7041,7 @@ function renderAdmin() {
       sel.append(new Option('Passar a coroa para…', ''), ...knownUsers().filter((u) => u.id !== me.id).map((u) => new Option(u.name, u.id)));
       sel.onchange = () => {
         const u = knownUsers().find((x) => x.id === sel.value);
-        if (u && confirm(`Passar o grupo para ${u.name}? Você deixa de ser o dono.`)) put({ ...grpRec(), owner: u.id });
+        if (u) askConfirm(`Passar o grupo para ${u.name}?\n\nVocê deixa de ser o dono.`, { ok: 'Passar', danger: true }).then((y) => y && put({ ...grpRec(), owner: u.id }));
         sel.value = '';
       };
       so.append(sel);
@@ -7006,7 +7050,7 @@ function renderAdmin() {
     const b = el('button', 'primary sm');
     b.type = 'button';
     b.append(icon('crown', 'sm'), document.createTextNode('Reivindicar o grupo'));
-    b.onclick = () => confirm('Virar o dono deste grupo? Depois disso só quem tiver permissão pode mexer em canais, cargos etc.') && put({ ...grpRec(), owner: me.id });
+    b.onclick = async () => (await askConfirm('Virar o dono deste grupo?\n\nDepois disso só quem tiver permissão pode mexer em canais, cargos etc.', { ok: 'Virar o dono' })) && put({ ...grpRec(), owner: me.id });
     so.append(b);
   }
   if (canToggleServerRpg()) {
@@ -7178,8 +7222,8 @@ function roleEditor(r) {
   };
   const del = el('button', 'ghost sm danger-text', 'Apagar cargo');
   del.type = 'button';
-  del.onclick = () => {
-    if (!confirm(`Apagar o cargo "${r.name}"?`)) return;
+  del.onclick = async () => {
+    if (!(await askConfirm(`Apagar o cargo "${r.name}"?`, { ok: 'Apagar', danger: true }))) return;
     put({ ...r, del: true });
     roleEditing = null;
   };
@@ -7435,10 +7479,13 @@ async function openSettings(page = 'profile') {
   renderSfxFiles();
   $('#stSfxVol').value = Math.round((settings.sfxVol ?? 0.8) * 100);
   $('#stSfxVal').textContent = $('#stSfxVol').value + '%';
-  $('#stHotkeys').checked = desktopPrefs.hotkeys;
-  $('#stTray').checked = desktopPrefs.tray;
-  $('#stAutostart').checked = desktopPrefs.autostart;
-  $('#stGpu').checked = !!desktopPrefs.gpu;
+  // opções só do PC (no celular esse bloco é removido)
+  if ($('#stHotkeys')) {
+    $('#stHotkeys').checked = desktopPrefs.hotkeys;
+    $('#stTray').checked = desktopPrefs.tray;
+    $('#stAutostart').checked = desktopPrefs.autostart;
+    $('#stGpu').checked = !!desktopPrefs.gpu;
+  }
   await fillDevices();
   if (!$('#settingsDlg').open) openDialog($('#settingsDlg'));
   showStPage(page);
@@ -7464,13 +7511,13 @@ $('#btnSaveSettings').onclick = async () => {
   settings.sounds = $('#stSounds').checked;
   if ($('#stNetMode')) setNetMode($('#stNetMode').value, false);
   if ($('#stAntiPing')) setAntiPing($('#stAntiPing').checked, false);
-  if (window.desk?.setPrefs) {
+  if (window.desk?.setPrefs && $('#stHotkeys')) {
     window.desk
       .setPrefs({ hotkeys: $('#stHotkeys').checked, tray: $('#stTray').checked, autostart: $('#stAutostart').checked, gpu: $('#stGpu').checked })
       .then((p) => {
         const changed = !!p.gpu !== !!desktopPrefs.gpu;
         desktopPrefs = p;
-        if (changed && confirm(`A aceleração por placa de vídeo foi ${p.gpu ? 'ligada' : 'desligada'}. Reiniciar o app agora para valer?${C.ch ? ' (você volta para a call sozinho)' : ''}`)) window.desk.win('relaunch');
+        if (changed) askConfirm(`Reiniciar o app agora?\n\nA aceleração por placa de vídeo foi ${p.gpu ? 'ligada' : 'desligada'} e só vale depois de reiniciar.${C.ch ? ' Você volta para a call sozinho.' : ''}`, { ok: 'Reiniciar' }).then((y) => y && window.desk.win('relaunch'));
       })
       .catch(() => {});
   }
@@ -7617,6 +7664,7 @@ $('#lkStyle').onchange = () => {
   applyLook();
 };
 const THEMES = {
+  linear: { name: 'Nítido', accent: '#f2762e', bg: '#0b0c0e', panel: '#111214', panel2: '#17181b', panel3: '#1f2124', line: '#24262a', text: '#edeef0', muted: '#9a9da5', faint: '#6e7179', input: '#0b0c0e', code: '#0b0c0e' },
   padrao: { name: 'Janja', accent: '#ff7a1a', bg: '#141619', panel: '#1c1f23', panel2: '#23272c', panel3: '#2c3137', line: '#2a2e34', text: '#e4e6ea', muted: '#8b929c', faint: '#5d636c', input: '#121416', code: '#0f1113' },
   grafite: { name: 'Grafite', accent: '#5865f2', bg: '#1e1f22', panel: '#2b2d31', panel2: '#313338', panel3: '#3f4147', line: '#3a3c42', text: '#f2f3f5', muted: '#b5bac1', faint: '#80848e', input: '#1e1f22', code: '#1e1f22' },
   meianoite: { name: 'Meia-noite', accent: '#ff7a1a', bg: '#000000', panel: '#0a0a0c', panel2: '#121215', panel3: '#1c1c20', line: '#1c1c21', text: '#e8e8ec', muted: '#8a8a94', faint: '#55555e', input: '#000000', code: '#050506' },
@@ -7627,7 +7675,7 @@ const THEMES = {
   claro: { name: 'Claro', light: true, accent: '#e8640c', bg: '#e3e5e8', panel: '#f2f3f5', panel2: '#ffffff', panel3: '#e3e5e8', line: '#d4d7dc', text: '#1e1f22', muted: '#5c6370', faint: '#8a919c', input: '#ffffff', code: '#e8eaee' },
 };
 const FONT_FAMILIES = {
-  inter: 'system-ui, -apple-system, "Segoe UI Variable Text", sans-serif',
+  inter: '"Inter", "Segoe UI", system-ui, sans-serif',
   round: '"Segoe UI Variable Display", "Arial Rounded MT Bold", "Segoe UI", sans-serif',
   mono: 'Consolas, "Cascadia Mono", monospace',
   serif: 'Georgia, "Times New Roman", serif',
@@ -7651,6 +7699,8 @@ async function applyLook() {
     '--panel': panel(t.panel),
     '--panel-2': panel(t.panel2),
     '--panel-3': t.panel3,
+    '--panel-solid': t.panel, // modais e menus ficam sólidos mesmo com fundo de vidro
+    '--panel-2-solid': t.panel2,
     '--line': t.line,
     '--text': t.text,
     '--muted': t.muted,
@@ -7661,7 +7711,7 @@ async function applyLook() {
     '--accent-2': mixHex(accent, t.light ? '#000000' : '#ffffff', 0.25),
     '--accent-soft': rgba(accent, 0.14),
     '--on-accent': isLight(accent) ? '#1a0d02' : '#ffffff',
-    '--font-ui': FONT_FAMILIES[look.family] || '"Segoe UI", system-ui, sans-serif',
+    '--font-ui': FONT_FAMILIES[look.family] || (look.style === 'bolha' || look.style === 'classico' ? '"Segoe UI", system-ui, sans-serif' : FONT_FAMILIES.inter),
   };
   let tag = $('#lookVars');
   if (!tag) {
@@ -7676,7 +7726,8 @@ async function applyLook() {
   b.classList.toggle('light', !!t.light);
   b.classList.toggle('compact', !!look.compact);
   b.classList.toggle('no-anim', !!look.noAnim);
-  b.classList.toggle('style-bolha', look.style !== 'classico');
+  b.classList.toggle('style-bolha', look.style === 'bolha');
+  b.classList.toggle('style-linear', look.style !== 'bolha' && look.style !== 'classico');
   b.classList.toggle('r-square', look.radius === 'square');
   b.classList.toggle('r-round', look.radius === 'round');
   b.classList.toggle('has-bg', !!look.bg);
@@ -7741,7 +7792,7 @@ function fillLookForm() {
   $('#lkRadius').value = look.radius;
   $('#lkCompact').checked = look.compact;
   $('#lkNoAnim').checked = look.noAnim;
-  $('#lkStyle').value = look.style === 'classico' ? 'classico' : 'bolha';
+  $('#lkStyle').value = ['bolha', 'classico'].includes(look.style) ? look.style : 'linear';
   $('#lkNoFx').checked = look.noFx;
   $('#lkBgDel').hidden = !look.bg;
   $('#lkBgOpts').hidden = !look.bg;
@@ -7910,7 +7961,7 @@ function pluginRow({ name, desc, author, version, on, onToggle, onDelete, error 
     del.type = 'button';
     del.title = 'Remover';
     del.append(icon('trash-2', 'sm'));
-    del.onclick = () => confirm(`Remover "${name}"?`) && onDelete();
+    del.onclick = async () => (await askConfirm(`Remover "${name}"?`, { ok: 'Remover', danger: true })) && onDelete();
     row.append(del);
   }
   row.append(sw);
@@ -8183,7 +8234,7 @@ async function importPlugin(fromUrl) {
     const code = await readImport(fromUrl ? null : $('#plFile'), 'Link do plugin (.plugin.js), ex.: um arquivo raw do GitHub');
     if (code == null) return;
     const meta = parseMeta(code);
-    if (!confirm(`Instalar o plugin "${meta.name || 'sem nome'}"${meta.author ? ' de ' + meta.author : ''}?\n\nEle vai rodar com acesso total ao app. Só continue se você confia em quem fez.`)) return;
+    if (!(await askConfirm(`Instalar o plugin "${meta.name || 'sem nome'}"${meta.author ? ' de ' + meta.author : ''}?\n\nEle vai rodar com acesso total ao app. Só continue se você confia em quem fez.`, { ok: 'Instalar', danger: true }))) return;
     const p = { id: 'p:' + randId(6), name: meta.name || 'Plugin sem nome', author: meta.author || '', desc: meta.description || '', version: meta.version || '', code, on: true };
     const old = userPlugins.find((x) => x.name === p.name);
     if (old) {
@@ -8277,7 +8328,7 @@ $('#stGoogle').onclick = async () => {
 renderGoogleAcc();
 
 $('#btnLeaveGroup').onclick = async () => {
-  if (!confirm('Sair deste servidor? Você vai precisar do código de convite para voltar.')) return;
+  if (!(await askConfirm(`Sair de "${groupName()}"?\n\nPara voltar, você vai precisar de um convite. As mensagens deste servidor somem deste PC.`, { ok: 'Sair do servidor', danger: true }))) return;
   leaveVoice();
   room?.leave();
   await recsDrop(R.hash);
@@ -8368,7 +8419,7 @@ $('#tbUpdate').onclick = async () => {
     return;
   }
   if (updState === 'downloading') return;
-  if (!isMobile && C.ch && !confirm('O app vai reiniciar para atualizar e te colocar de volta na call. Atualizar agora?')) return;
+  if (!isMobile && C.ch && !(await askConfirm('Atualizar agora?\n\nO app vai reiniciar e te colocar de volta na call.', { ok: 'Atualizar' }))) return;
   keepRejoin = true;
   saveRejoin();
   if (isMobile) toast('Baixando… quando terminar, abra o arquivo para instalar por cima');
@@ -8931,7 +8982,7 @@ if (isMobile) {
     m?.classList.toggle('tapped');
   });
   // botão voltar do Android: fecha o que estiver aberto, depois volta para a conversa, depois minimiza
-  window.desk.backButton(() => {
+  window.desk.backButton?.(() => {
     const dlg = $$('dialog').find((d) => d.open);
     if (!pop.hidden) pop.hidden = true;
     else if (!$('#lightbox').hidden) $('#lightbox').click();
@@ -9162,7 +9213,7 @@ async function onInvite(code) {
   }
   const known = servers().find((x) => x.key === key);
   if (known) return switchServer(known);
-  if (!confirm('Você recebeu um convite para outro servidor. Entrar nele? (você continua nos que já está)')) return;
+  if (!(await askConfirm('Entrar no servidor do convite?\n\nVocê continua nos servidores em que já está.', { ok: 'Entrar' }))) return;
   joinServer(key);
 }
 
@@ -9483,14 +9534,7 @@ function renderServers() {
     paintGroupAvatar(av, sv);
     b.append(av);
     b.onclick = () => switchServer(sv);
-    b.oncontextmenu = (e) => {
-      e.preventDefault();
-      if (sv.hash === R?.hash) return $('#btnLeaveGroup').click();
-      if (!confirm(`Sair do servidor "${sv.name || 'Servidor'}"? Você vai precisar do convite para voltar.`)) return;
-      saveServers(servers().filter((x) => x.hash !== sv.hash));
-      recsDrop(sv.hash);
-      renderServers();
-    };
+    b.oncontextmenu = (e) => openServerMenu(e, sv);
     return b;
   });
   const add = el('button', 'srv add');
@@ -9500,11 +9544,49 @@ function renderServers() {
   add.onclick = openNewServer;
   box.replaceChildren(...nodes, add);
 }
+// Clique direito no ícone do servidor: menu (como no Discord). Sair fica por último, separado e em vermelho,
+// e ainda pede confirmação dentro do app.
+function openServerMenu(e, sv) {
+  const here = sv.hash === R?.hash;
+  const code = 'JANJA-' + sv.key.match(/.{1,4}/g).join('-');
+  const unread = here && channels().some((c) => S.unread.has(c.id));
+  openMenu(e, [
+    el('div', 'ctx-head', sv.name || 'Servidor'),
+    !here && menuItem('Abrir servidor', 'server', () => switchServer(sv)),
+    unread &&
+      menuItem('Marcar tudo como lido', 'check', () => {
+        for (const c of channels()) if (c.type === 'text') markRead(c.id);
+        S.unread.clear();
+        renderSidebar();
+      }),
+    here && menuItem('Convidar pessoas', 'user-plus', () => $('#btnInvite').click()),
+    menuItem('Copiar código de convite', 'copy', () =>
+      navigator.clipboard.writeText(code).then(
+        () => toast('Código de convite copiado'),
+        () => toast('Não consegui copiar'),
+      ),
+    ),
+    here && menuItem('Perfil do servidor', 'settings', () => $('#btnServer').click()),
+    el('div', 'ctx-sep'),
+    menuItem('Sair do servidor', 'log-out', () => leaveServer(sv), 'danger'),
+  ]);
+}
+async function leaveServer(sv) {
+  if (sv.hash === R?.hash) return $('#btnLeaveGroup').click();
+  const name = sv.name || 'Servidor';
+  if (!(await askConfirm(`Sair de "${name}"?
+
+Para voltar, você vai precisar de um convite. As mensagens deste servidor somem deste PC.`, { ok: 'Sair do servidor', danger: true }))) return;
+  saveServers(servers().filter((x) => x.hash !== sv.hash));
+  recsDrop(sv.hash);
+  renderServers();
+  toast(`Você saiu de "${name}"`);
+}
 async function switchServer(sv) {
   if (sv.hash === R?.hash) return;
   if (VISIT) return sv.hash === farCall?.hash ? window.desk.visit('back') : window.desk.visit('open', sv.hash);
   if (C.ch && window.desk?.visit) return window.desk.visit('open', sv.hash);
-  if (C.ch && !confirm('Você está numa call. Trocar de servidor sai dela. Trocar mesmo assim?')) return;
+  if (C.ch && !(await askConfirm('Trocar de servidor?\n\nVocê está numa call e vai sair dela.', { ok: 'Trocar' }))) return;
   if (C.ch) leaveVoice();
   room?.leave();
   await flushRecs();
@@ -9967,7 +10049,7 @@ const rpgApi = {
     return old;
   },
   close: () => closeRpgSession(true),
-  endSession: () => confirm('Encerrar a sessão de RPG? As fichas e o mapa ficam guardados.') && setServerRpg(false),
+  endSession: async () => (await askConfirm('Encerrar a sessão de RPG?\n\nAs fichas e o mapa ficam guardados.', { ok: 'Encerrar' })) && setServerRpg(false),
 };
 async function openRpgSession() {
   if (rpgHidden()) return toast('A mesa de RPG está desativada neste servidor');

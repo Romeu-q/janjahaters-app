@@ -693,8 +693,8 @@ function mount(root, api) {
   }
 
   // ---- registro
-  function clearLog() {
-    if (!confirm('Apagar todas as rolagens da mesa para todo mundo?')) return;
+  async function clearLog() {
+    if (!(await window.askConfirm('Apagar todas as rolagens da mesa para todo mundo?', { ok: 'Apagar', danger: true }))) return;
     for (const r of api.recs('rpgr')) api.put({ k: 'rpgr', id: r.id, uid: r.uid, ts: r.ts, del: true });
     S.local = [];
   }

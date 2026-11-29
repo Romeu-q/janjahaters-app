@@ -1767,3 +1767,14 @@ html.mobile [data-desk-only] { display: none; }
 .tile-stats .diag-copy { align-self: flex-start; color: #fff; }
 .strip .focus.mini .tile-stats { display: none; }
 .sq-live .diag-copy { align-self: flex-start; margin-top: 4px; }
+
+/* botão primário de perigo e confirmação dentro do app (todos os estilos) */
+.primary.danger { background: var(--red); color: #fff; }
+.primary.danger:hover { background: var(--red); filter: brightness(1.08); }
+dialog.confirm-dlg, dialog.upd-dlg { width: min(440px, calc(100vw - 32px)); }
+.confirm-text { margin: 8px 0 0; white-space: pre-line; line-height: 1.5; }
+/* campos lado a lado não estouram a largura (o input encolhe); no celular um embaixo do outro */
+.pf-status input { min-width: 0; }
+html.mobile .pf-row > label { min-width: 100%; }
+.emo-add { flex-wrap: wrap; }
+.emo-add input { min-width: 0; flex: 1 1 160px; }

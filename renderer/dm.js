@@ -299,8 +299,8 @@ export function initDM(ctx) {
     openGdm(gdms[r.gid]);
     toast(`Você entrou no grupo de DM "${gdms[r.gid].name}"`);
   }
-  function leaveGdm(gid) {
-    if (!confirm('Sair deste grupo de DM? As mensagens somem deste PC.')) return;
+  async function leaveGdm(gid) {
+    if (!(await window.askConfirm('Sair deste grupo de DM?\n\nAs mensagens somem deste PC.', { ok: 'Sair', danger: true }))) return;
     const c = convs.get('g:' + gid);
     closeConv('g:' + gid);
     delete gdms[gid];
@@ -493,7 +493,7 @@ export function initDM(ctx) {
     const more = el('button', 'icon-btn');
     more.title = isDm ? 'Desfazer amizade' : 'Sair do grupo de DM';
     more.append(icon(isDm ? 'user-minus' : 'log-out'));
-    more.onclick = () => (isDm ? confirm(`Desfazer a amizade com ${convName(current)}?`) && removeFriend(current.slice(2)) : leaveGdm(current.slice(2)));
+    more.onclick = async () => (isDm ? (await window.askConfirm(`Desfazer a amizade com ${convName(current)}?`, { ok: 'Desfazer', danger: true })) && removeFriend(current.slice(2)) : leaveGdm(current.slice(2)));
     parts.push(more);
     head.replaceChildren(...parts);
   }
@@ -525,7 +525,7 @@ export function initDM(ctx) {
         const del = el('button', 'icon-btn sm dm-del');
         del.title = 'Apagar';
         del.append(icon('trash-2'));
-        del.onclick = () => confirm('Apagar a mensagem para os dois?') && put(c, { ...m, del: true, text: '' });
+        del.onclick = async () => (await window.askConfirm('Apagar a mensagem para os dois?', { ok: 'Apagar', danger: true })) && put(c, { ...m, del: true, text: '' });
         d.append(del);
       }
       d.append(body);

@@ -101,7 +101,7 @@ export function installPanels(T) {
       c && T.canEditChar(c) && btn('rt-btn ghost', 'image', c.d.img ? 'Trocar sprite' : 'Sprite do token', () => T.pickImage((id) => { T.putChar(c, { ...T.charById(c.id).d, img: id }); api.toast('Sprite trocado: veja no mapa'); T.renderTab(); }), 'Imagem que aparece no seu token no mapa'),
       c && btn('rt-btn ghost', 'copy', 'Ficha em texto', () => sheetDialog(c), 'Copiar ou colar a ficha no modelo do Discord'),
       c && c.uid === me.id && !c.d.on && btn('rt-btn ghost', 'check', 'Jogar com este', () => { for (const o of mine) if (o.d.on && o.id !== c.id) T.putChar(o, { ...o.d, on: false }); T.putChar(c, { ...c.d, on: true }); T.renderTab(); }),
-      c && T.canEditChar(c) && btn('rt-btn ghost danger', 'x', 'Apagar', () => { if (confirm(`Apagar a ficha de ${c.d.name || 'sem nome'}? Não dá para desfazer.`)) { for (const t of api.recs('rpgk')) if (t.cid === c.id) api.put({ k: 'rpgk', id: t.id, del: true }); api.put({ k: 'rpgc', id: c.id, uid: c.uid, del: true }); S.cid = ''; T.renderTab(); } }),
+      c && T.canEditChar(c) && btn('rt-btn ghost danger', 'x', 'Apagar', async () => { if (await window.askConfirm(`Apagar a ficha de ${c.d.name || 'sem nome'}?\n\nNão dá para desfazer.`, { ok: 'Apagar', danger: true })) { for (const t of api.recs('rpgk')) if (t.cid === c.id) api.put({ k: 'rpgk', id: t.id, del: true }); api.put({ k: 'rpgc', id: c.id, uid: c.uid, del: true }); S.cid = ''; T.renderTab(); } }),
     );
     if (!c) {
       F = null;
@@ -442,7 +442,7 @@ export function installPanels(T) {
         h('label', 'rt-check', h('input', { type: 'checkbox', checked: !map.nogrid, onchange: (e) => setMap({ nogrid: !e.target.checked }) }), 'Mostrar a grade')),
       h('p', 'muted', 'Cada quadrado vale 1,5 m. A imagem é esticada para caber na grade: ajuste colunas e linhas até os quadrados baterem com o desenho.'),
       h('div', 'rt-row', btn('rt-btn ghost', 'users', 'Colocar todos os personagens no mapa', () => { for (const c of T.chars()) if (c.d.on || T.chars().filter((x) => x.uid === c.uid).length === 1) T.placeChar(c); api.toast('Personagens no mapa'); }),
-        btn('rt-btn ghost danger', 'x', 'Tirar todos os monstros', () => { if (confirm('Tirar todas as criaturas do mapa?')) for (const t of api.recs('rpgk')) if (t.npc) api.put({ k: 'rpgk', id: t.id, del: true }); })),
+        btn('rt-btn ghost danger', 'x', 'Tirar todos os monstros', async () => { if (await window.askConfirm('Tirar todas as criaturas do mapa?', { ok: 'Tirar todas', danger: true })) for (const t of api.recs('rpgk')) if (t.npc) api.put({ k: 'rpgk', id: t.id, del: true }); })),
     );
 
     // bestiário

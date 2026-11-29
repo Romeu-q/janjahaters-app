@@ -8,6 +8,11 @@ copyFileSync(`${rnn}/rnnoise/workletProcessor.js`, 'renderer/vendor/rnnoiseWorkl
 copyFileSync(`${rnn}/rnnoise.wasm`, 'renderer/vendor/rnnoise.wasm');
 copyFileSync(`${rnn}/rnnoise_simd.wasm`, 'renderer/vendor/rnnoise_simd.wasm');
 
+// Inter (fonte do visual "Nítido", licença OFL): vai junto com o app (o CSP não deixa baixar fonte de fora)
+const inter = 'node_modules/@fontsource-variable/inter/files';
+copyFileSync(`${inter}/inter-latin-wght-normal.woff2`, 'renderer/vendor/inter-latin.woff2');
+copyFileSync(`${inter}/inter-latin-ext-wght-normal.woff2`, 'renderer/vendor/inter-latin-ext.woff2');
+
 
 // Chave do servidor TURN (Cloudflare) que retransmite a call quando a conexão direta falha (CGNAT, 4G...).
 // Não fica no repositório: vem das variáveis TURN_KEY_ID/TURN_API_TOKEN (GitHub Actions) ou de turn.json local.
