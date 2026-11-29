@@ -428,7 +428,7 @@ ipcMain.handle('app-info', () => ({ version: app.getVersion(), updateReady, upda
 // ----- bandeja, atalhos globais e iniciar com o Windows -----
 const { Tray, Menu, globalShortcut, nativeImage } = require('electron');
 const PREFS_FILE = path.join(app.getPath('userData'), 'desktop-prefs.json');
-const PREF_DEFAULTS = { tray: true, hotkeys: true, autostart: false, uiScale: 0, gpu: false };
+const PREF_DEFAULTS = { tray: true, hotkeys: true, autostart: false, uiScale: 0, gpu: true };
 let prefsCache = null;
 function prefs() {
   if (!prefsCache) {
@@ -437,10 +437,18 @@ function prefs() {
     } catch {
       prefsCache = { ...PREF_DEFAULTS };
     }
+    // a aceleração voltou a ser o padrão: liga uma vez para quem tinha ficado desligado pelo padrão antigo
+    if (!(prefsCache.gpuV >= 1)) {
+      prefsCache.gpu = true;
+      prefsCache.gpuV = 1;
+      try {
+        fs.writeFileSync(PREFS_FILE, JSON.stringify(prefsCache));
+      } catch {}
+    }
   }
   return prefsCache;
 }
-// Aceleração por placa de vídeo: desligada por padrão (economiza ~300 MB parado e ~600 MB assistindo live).
+// Aceleração por placa de vídeo: ligada por padrão; desligada economiza ~300 MB parado e ~600 MB assistindo live.
 // Ligada, a placa codifica e decodifica as lives e o processador fica livre para o jogo. Muda reiniciando o app.
 if (!prefs().gpu) app.disableHardwareAcceleration();
 let quitting = false;

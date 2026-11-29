@@ -4,7 +4,6 @@ import { animate, stagger } from 'motion';
 import { buildMicChain } from './mic-chain.js';
 import * as ident from './identity.js';
 import { initDM } from './dm.js';
-import { HALLOWEEN, cryptEcho } from './sfx-halloween.js';
 import {
   createElement,
   ArrowDown,
@@ -384,7 +383,6 @@ const settings = Object.assign(
   store.get('settings', {}),
 );
 if (!['cloudflare', 'auto', 'p2p'].includes(settings.netMode)) settings.netMode = 'auto';
-if (!['halloween', 'classico'].includes(settings.sfxPack)) settings.sfxPack = 'halloween'; // pacote de toques do app
 if (!['auto', 'h264', 'av1'].includes(settings.stream?.codec)) settings.stream = { ...settings.stream, codec: 'h264' }; // VP8/VP9 saíram
 // 2.10.3: a 2.10.2 mandava todo mundo pelo TURN (mais atraso, sem aliviar quem transmite e gastando a cota).
 // Volta todos para o Automático uma vez; quem quiser o servidor escolhe de novo no menu do ping.
@@ -475,42 +473,10 @@ function audioCtx() {
   if (actx.state === 'suspended') actx.resume();
   return actx;
 }
-// Toques do app (entrar/sair da call, mensagem…): notas com "sino" (dois osciladores e eco curto),
-// altos o bastante para ouvir por cima do jogo/música. Volume em Configurações → Voz e áudio.
-function beep(freqs, dur = 0.12, vol = 0.22) {
-  if (!settings.sounds) return;
-  try {
-    const ctx = audioCtx();
-    const master = ctx.createGain();
-    master.gain.value = vol * (settings.sfxVol ?? 0.8);
-    master.connect(ctx.destination);
-    const start = ctx.currentTime + 0.03; // logo depois de o áudio acordar
-    freqs.forEach((f, i) => {
-      const t = start + i * dur;
-      for (const [type, mult, amp] of [
-        ['triangle', 1, 1],
-        ['sine', 2, 0.25],
-      ]) {
-        const o = ctx.createOscillator();
-        const g = ctx.createGain();
-        o.type = type;
-        o.frequency.value = f * mult;
-        g.gain.setValueAtTime(0.0001, t);
-        g.gain.exponentialRampToValueAtTime(amp, t + 0.012);
-        g.gain.exponentialRampToValueAtTime(0.0001, t + dur * 2.2);
-        o.connect(g).connect(master);
-        o.start(t);
-        o.stop(t + dur * 2.3);
-      }
-    });
-    setTimeout(() => master.disconnect(), (freqs.length * dur * 2.5 + 0.3) * 1000);
-  } catch (err) {
-    console.warn('som', err);
-  }
-}
-// Entrar/sair: som de marimba macio, no estilo dos toques do Skype (fundamental + parcial 4x que some
-// rápido, ataque curto). Se a pessoa escolheu um arquivo em Voz e áudio, toca o arquivo no lugar.
-const sfxBuf = { join: null, leave: null };
+// Toques do app: os arquivos de renderer/sfx/<toque>.mp3 (escolhidos pelo dono do app). Toque sem arquivo
+// fica mudo. Volume em Configurações → Voz e áudio; entrar/sair podem trocar por um arquivo da pessoa.
+const SFX_FILES = ['join', 'leave', 'msg', 'mute', 'unmute', 'streamOn', 'streamOff'];
+const sfxBuf = { join: null, leave: null }; // arquivo escolhido pela pessoa (vem antes do padrão)
 async function loadSfxFile(kind) {
   sfxBuf[kind] = null;
   if (!settings.sfxFiles[kind]) return;
@@ -522,54 +488,17 @@ async function loadSfxFile(kind) {
     sfxBuf[kind] = null;
   }
 }
-function marimba(freqs) {
-  if (!settings.sounds) return;
-  try {
-    const ctx = audioCtx();
-    const master = ctx.createGain();
-    master.gain.value = 0.3 * (settings.sfxVol ?? 0.8);
-    master.connect(ctx.destination);
-    const start = ctx.currentTime + 0.03;
-    freqs.forEach((f, n) => {
-      const t = start + n * 0.11;
-      for (const [mult, amp, dec] of [
-        [1, 1, 0.42],
-        [3.93, 0.35, 0.09],
-        [10.1, 0.08, 0.035],
-      ]) {
-        const o = ctx.createOscillator();
-        const g = ctx.createGain();
-        o.type = 'sine';
-        o.frequency.setValueAtTime(f * mult * 1.012, t);
-        o.frequency.exponentialRampToValueAtTime(f * mult, t + 0.04);
-        g.gain.setValueAtTime(0.0001, t);
-        g.gain.exponentialRampToValueAtTime(amp, t + 0.005);
-        g.gain.exponentialRampToValueAtTime(0.0001, t + dec);
-        o.connect(g).connect(master);
-        o.start(t);
-        o.stop(t + dec + 0.02);
-      }
-    });
-    setTimeout(() => master.disconnect(), 1200);
-  } catch (err) {
-    console.warn('som', err);
-  }
-}
-// Pacote Halloween: clipes gravados em renderer/sfx/halloween/<nome>.mp3 (gerados no ElevenLabs). Se o
-// arquivo faltar ou não decodificar, cai para a versão sintetizada de sfx-halloween.js.
-const PACK_DIR = 'sfx/halloween/';
-const packBuf = new Map(); // nome → Promise<AudioBuffer|null>
-function packFile(name) {
-  if (!packBuf.has(name)) {
-    packBuf.set(
+const toneBuf = new Map(); // toque → Promise<AudioBuffer|null>
+function toneFile(name) {
+  if (!toneBuf.has(name))
+    toneBuf.set(
       name,
-      fetch(PACK_DIR + name + '.mp3')
+      fetch('sfx/' + name + '.mp3')
         .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status))))
         .then((ab) => audioCtx().decodeAudioData(ab))
         .catch((err) => (console.warn('toque', name, err), null)),
     );
-  }
-  return packBuf.get(name);
+  return toneBuf.get(name);
 }
 function playBuf(buf, vol) {
   const ctx = audioCtx();
@@ -579,47 +508,25 @@ function playBuf(buf, vol) {
   src.buffer = buf;
   src.connect(g).connect(ctx.destination);
   src.start();
-  src.stop(ctx.currentTime + 4); // toque, não música
+  src.stop(ctx.currentTime + 5); // toque, não música
 }
-function packSound(kind, arg) {
-  if (!settings.sounds) return true;
-  if (settings.sfxPack !== 'halloween' || !(HALLOWEEN[kind] || PACK_FILE_ONLY[kind])) return false;
-  const name = kind === 'dice' && (arg === 'crit' || arg === 'fumble') ? `dice_${arg}` : kind;
-  packFile(name).then((buf) => (buf ? playBuf(buf, 0.9) : HALLOWEEN[kind] ? synthPack(kind, arg) : PACK_FILE_ONLY[kind]()));
-  return true;
-}
-// toques que só existem como arquivo no pacote: se o arquivo faltar, toca o do pacote clássico
-const PACK_FILE_ONLY = { viewer: () => classicViewer() };
-const classicViewer = () => beep([784, 1047], 0.06, 0.16);
-function synthPack(kind, arg) {
-  try {
-    const ctx = audioCtx();
-    const master = ctx.createGain();
-    master.gain.value = 0.75 * (settings.sfxVol ?? 0.8);
-    master.connect(ctx.destination);
-    const dur = HALLOWEEN[kind](ctx, cryptEcho(ctx, master), ctx.currentTime + 0.03, arg);
-    setTimeout(() => master.disconnect(), (dur + 1.6) * 1000);
-  } catch (err) {
-    console.warn('som', err);
-  }
-}
-function joinLeaveSound(kind) {
+function tone(kind) {
   if (!settings.sounds) return;
-  const buf = sfxBuf[kind]; // arquivo escolhido pela pessoa em Voz e áudio vem antes do pacote
-  if (!buf) return packSound(kind) || marimba(kind === 'join' ? [659, 988] : [880, 587]);
-  playBuf(buf, 1);
+  if (sfxBuf[kind]) return playBuf(sfxBuf[kind], 1);
+  if (!SFX_FILES.includes(kind)) return;
+  toneFile(kind).then((buf) => buf && playBuf(buf, 0.9));
 }
 const sfx = {
-  join: () => joinLeaveSound('join'), // sobe: entrou
-  leave: () => joinLeaveSound('leave'), // desce: saiu
-  msg: () => packSound('msg') || beep([988, 1319], 0.07, 0.2),
-  mute: () => packSound('mute') || beep([440], 0.06, 0.2),
-  unmute: () => packSound('unmute') || beep([660], 0.06, 0.2),
-  streamOn: () => packSound('streamOn') || beep([392, 523, 659, 1047], 0.09), // arpejo subindo: ao vivo
-  streamOff: () => packSound('streamOff') || beep([1047, 659, 392], 0.09),
-  poke: () => packSound('poke') || beep([880, 1175, 880, 1175], 0.08, 0.3),
-  viewer: () => packSound('viewer') || classicViewer(), // alguém entrou para assistir a minha stream
-  dice: (crit) => packSound('dice', crit) || beep(crit === 'crit' ? [523, 659, 784, 1047] : crit === 'fumble' ? [330, 247, 196] : [587, 740, 880], 0.065, 0.25),
+  join: () => tone('join'),
+  leave: () => tone('leave'),
+  msg: () => tone('msg'),
+  mute: () => tone('mute'),
+  unmute: () => tone('unmute'),
+  streamOn: () => tone('streamOn'),
+  streamOff: () => tone('streamOff'),
+  poke: () => {}, // sem arquivo: mudo
+  viewer: () => {},
+  dice: () => {},
 };
 
 // ============================================================ dados sincronizados
@@ -7525,7 +7432,6 @@ async function openSettings(page = 'profile') {
   syncNetUi();
   renderPttKey();
   renderSfxFiles();
-  $('#stSfxPack').value = settings.sfxPack;
   $('#stSfxVol').value = Math.round((settings.sfxVol ?? 0.8) * 100);
   $('#stSfxVal').textContent = $('#stSfxVol').value + '%';
   $('#stHotkeys').checked = desktopPrefs.hotkeys;
@@ -8492,7 +8398,7 @@ if (window.desk?.checkUpdate) {
   };
 }
 
-let desktopPrefs = { tray: true, hotkeys: true, autostart: false, gpu: false };
+let desktopPrefs = { tray: true, hotkeys: true, autostart: false, gpu: true };
 if (window.desk?.appInfo) {
   $$('[data-desk]').forEach((e) => (e.hidden = false));
   window.desk.onUpdateReady((v) => showUpdate(v));
@@ -9177,7 +9083,7 @@ window.addEventListener('beforeunload', () => {
 
 window.__toca = {
   sfx,
-  packFile,
+  toneFile,
   peers,
   C,
   recs,
@@ -9214,35 +9120,6 @@ window.__toca = {
   groupOwner,
   peerConnections,
   streamTarget,
-  async sfxWav(kind, arg) {
-    const rate = 48000;
-    const len = rate * 3;
-    const ctx = new OfflineAudioContext(1, len, rate);
-    const master = ctx.createGain();
-    master.gain.value = 0.75 * 0.8;
-    master.connect(ctx.destination);
-    HALLOWEEN[kind](ctx, cryptEcho(ctx, master), 0.02, arg);
-    const buf = await ctx.startRendering();
-    const d = buf.getChannelData(0);
-    let end = d.length;
-    while (end > rate * 0.3 && Math.abs(d[end - 1]) < 1e-4) end--;
-    const n = Math.min(d.length, end + rate * 0.1);
-    const wav = new DataView(new ArrayBuffer(44 + n * 2));
-    const w = (o, str) => [...str].forEach((c, i) => wav.setUint8(o + i, c.charCodeAt(0)));
-    w(0, 'RIFF'); wav.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
-    wav.setUint32(16, 16, true); wav.setUint16(20, 1, true); wav.setUint16(22, 1, true); wav.setUint32(24, rate, true);
-    wav.setUint32(28, rate * 2, true); wav.setUint16(32, 2, true); wav.setUint16(34, 16, true); w(36, 'data'); wav.setUint32(40, n * 2, true);
-    let peak = 0;
-    for (let i = 0; i < n; i++) {
-      const v = Math.max(-1, Math.min(1, d[i]));
-      peak = Math.max(peak, Math.abs(v));
-      wav.setInt16(44 + i * 2, v * 32767, true);
-    }
-    let bin = '';
-    const u8 = new Uint8Array(wav.buffer);
-    for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode(...u8.subarray(i, i + 0x8000));
-    return { b64: btoa(bin), secs: +(n / rate).toFixed(2), peak: +peak.toFixed(2) };
-  },
 }; // para depurar pelo DevTools (Ctrl+Shift+I)
 
 hydrateIcons();
@@ -9768,14 +9645,6 @@ $('#stSfxVol').addEventListener('input', () => {
   sfxPreview = setTimeout(sfx.join, 150);
 });
 let sfxPreview;
-$('#stSfxPack').onchange = () => {
-  settings.sfxPack = $('#stSfxPack').value;
-  saveSettings();
-  // toca uma amostra: entrar, mensagem e ao vivo
-  sfx.join();
-  setTimeout(sfx.msg, 900);
-  setTimeout(sfx.streamOn, 2100);
-};
 
 // ----- som de entrar/sair escolhido pela pessoa (ex.: os do Skype que ela tiver no PC) -----
 function renderSfxFiles() {
@@ -9813,10 +9682,7 @@ for (const kind of ['join', 'leave']) {
   };
   loadSfxFile(kind);
 }
-// já deixa os clipes do pacote decodificados, para o primeiro toque sair na hora
-if (settings.sfxPack === 'halloween') {
-  for (const n of ['join', 'leave', 'msg', 'mute', 'unmute', 'streamOn', 'streamOff', 'poke', 'viewer', 'dice', 'dice_crit', 'dice_fumble']) packFile(n);
-}
+for (const n of SFX_FILES) toneFile(n); // já decodifica: o primeiro toque sai na hora
 
 // ----- aperte para falar: escolher a tecla (vale na hora, sem precisar salvar) -----
 const MOUSE_VK = { 1: [4, 'Botão do meio'], 3: [5, 'Mouse 4'], 4: [6, 'Mouse 5'] };
@@ -10151,5 +10017,5 @@ function onRpgRecs(list) {
   RPG.ctl?.onRecs(kinds);
   if (kinds.has('rpgc')) renderPresence();
 }
-for (const b of $('[data-rpg-session], #ctlRpg')) b.addEventListener('click', () => (RPG.open ? closeRpgSession(true) : openRpgSession()));
+for (const b of $$('[data-rpg-session], #ctlRpg')) b.addEventListener('click', () => (RPG.open ? closeRpgSession(true) : openRpgSession()));
 window.__janjaRpg = { open: openRpgSession, close: closeRpgSession, enable: setServerRpg, api: rpgApi, state: RPG };
