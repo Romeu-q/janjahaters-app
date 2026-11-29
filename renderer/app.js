@@ -2683,8 +2683,6 @@ function syncQualityCards() {
     any ||= r.checked;
   }
   $('#sqCustomNote').hidden = any;
-  const a = STREAM_PRESETS.auto;
-  $('#sqAutoSub').textContent = a ? `Ajustado ao seu PC · ${a.res ? a.res + 'p' : 'tela'} ${a.fps}` : 'Ajustado ao seu PC';
 }
 for (const r of $$('#sqCards input'))
   r.addEventListener('change', () => {

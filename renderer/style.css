@@ -1804,3 +1804,4 @@ html.mobile .pf-row > label { min-width: 100%; }
 @media (max-width: 640px) { .sq-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } .sq-grid { grid-template-columns: 1fr; } }
 html.mobile .sq-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 html.mobile .sq-grid { grid-template-columns: 1fr; }
+.sq-card { align-items: center; justify-content: center; text-align: center; padding: 12px 8px; }
