@@ -6634,6 +6634,11 @@ function openView(id) {
   if ($('#btnPins')) $('#btnPins').hidden = !text;
 }
 addEventListener('focus', () => textChatCh() && markRead(textChatCh()));
+// sem foco, as animações decorativas param (style.css: html.bg); voltam ao clicar no app
+const syncBg = () => document.documentElement.classList.toggle('bg', !document.hasFocus());
+addEventListener('focus', syncBg);
+addEventListener('blur', syncBg);
+syncBg();
 
 // ============================================================ canais
 // ----- editar canal/categoria: aba Geral (nome, tópico, categoria, modo lento, limite) e aba Permissões (por cargo) -----

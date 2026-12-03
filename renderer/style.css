@@ -145,11 +145,11 @@ i[data-icon] { display: contents; }
 .np-text b, .np-text span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .np-text span { color: var(--muted); font-size: 12px; }
 .np-eq { display: flex; gap: 3px; align-items: flex-end; height: 18px; }
-.np-eq span { width: 3px; background: var(--accent); border-radius: 2px; animation: eq 1s ease-in-out infinite; }
+.np-eq span { width: 3px; height: 18px; background: var(--accent); border-radius: 2px; transform-origin: 50% 100%; animation: eq 1s ease-in-out infinite; }
 .np-eq span:nth-child(2) { animation-delay: -.4s; }
 .np-eq span:nth-child(3) { animation-delay: -.7s; }
-.np-eq.paused span { animation: none; height: 4px; }
-@keyframes eq { 0%, 100% { height: 4px; } 50% { height: 18px; } }
+.np-eq.paused span { animation: none; transform: scaleY(.22); }
+@keyframes eq { 0%, 100% { transform: scaleY(.22); } 50% { transform: scaleY(1); } }
 
 #stage { flex: 1; min-height: 0; padding: 18px; display: flex; flex-direction: column; gap: 12px; overflow: hidden; }
 .lobby { margin: auto; text-align: center; max-width: 420px; }
@@ -1805,3 +1805,6 @@ html.mobile .pf-row > label { min-width: 100%; }
 html.mobile .sq-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 html.mobile .sq-grid { grid-template-columns: 1fr; }
 .sq-card { align-items: center; justify-content: center; text-align: center; padding: 12px 8px; }
+
+/* janela sem foco (jogando, outra janela na frente): animações decorativas param, para não gastar CPU/GPU redesenhando */
+html.bg *, html.bg *::before, html.bg *::after { animation-play-state: paused !important; }
