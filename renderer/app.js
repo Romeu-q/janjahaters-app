@@ -1722,15 +1722,20 @@ const C = {
 //   'off'    nada.
 // O cancelamento de eco do WebRTC (AEC3) é independente e vale em todos.
 const engineOf = (noise) => (noise === 'strong' ? 'rnnoise' : 'none');
+// Com o mic já aberto (na call), o Chromium reaproveita a captura que existe, com o eco/supressão de antes,
+// e ignora o pedido novo: trocar "Básica" ou o cancelamento de eco não mudava nada até sair da call.
+// Pedindo os dois como `exact`, ele abre uma captura nova com o ajuste certo. Se o aparelho recusar, vai sem.
 function getRawMic(deviceId = settings.mic, opts = settings) {
-  return navigator.mediaDevices.getUserMedia({
-    audio: {
-      deviceId: deviceId ? { exact: deviceId } : undefined,
-      channelCount: 1,
-      echoCancellation: opts.echo,
-      noiseSuppression: opts.noise === 'basic',
-      autoGainControl: true,
-    },
+  const audio = (strict) => ({
+    deviceId: deviceId ? { exact: deviceId } : undefined,
+    channelCount: 1,
+    echoCancellation: strict ? { exact: !!opts.echo } : !!opts.echo,
+    noiseSuppression: strict ? { exact: opts.noise === 'basic' } : opts.noise === 'basic',
+    autoGainControl: true,
+  });
+  return navigator.mediaDevices.getUserMedia({ audio: audio(true) }).catch((err) => {
+    if (err?.name !== 'OverconstrainedError') throw err;
+    return navigator.mediaDevices.getUserMedia({ audio: audio(false) });
   });
 }
 
