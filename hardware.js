@@ -28,11 +28,17 @@ function windowsGpus() {
 
 const on = (v) => typeof v === 'string' && v.startsWith('enabled');
 
-async function collect({ app, screen, gpuFlag, accel = true }) {
+async function collect({ app, screen, gpuFlag, swEncodeFlag, accel = true }) {
   await app.getGPUInfo('basic').catch(() => null); // obriga o processo da GPU a subir antes de perguntar
   const feat = app.getGPUFeatureStatus();
   const gpus = (await windowsGpus()).map((g) => ({ ...g, virtual: VIRTUAL.test(g.name), discrete: DISCRETE.test(g.name) && !VIRTUAL.test(g.name) }));
   const real = gpus.filter((g) => !g.virtual);
+  const gpu = real.find((g) => g.discrete)?.name || real[0]?.name || '';
+  // Em placas AMD no Windows, o MediaFoundation (AMDh264Encoder) do Chromium trava o WebRTC em ~19-32 fps,
+  // estoura o teto de bitrate com quadros gigantes (hugeFrames) e não reporta sobrecarga. Nessas máquinas
+  // desligamos só o encode de vídeo acelerado (usa OpenH264 a 60 fps) e mantemos decode D3D11 + interface na placa.
+  const amdGpu = process.platform === 'win32' && /\b(radeon|amd)\b/i.test(gpu) && !/\b(geforce|rtx|gtx|quadro|arc)\b/i.test(gpu);
+  const swEncode = !!swEncodeFlag && fs.existsSync(swEncodeFlag);
   const d = screen.getPrimaryDisplay();
   const cpus = os.cpus();
   const hw = {
@@ -40,16 +46,18 @@ async function collect({ app, screen, gpuFlag, accel = true }) {
     threads: cpus.length,
     ramGb: Math.round(os.totalmem() / 2 ** 30),
     gpus,
-    gpu: real.find((g) => g.discrete)?.name || real[0]?.name || '',
+    gpu,
     discrete: real.some((g) => g.discrete),
+    amdGpu,
+    swEncode,
     display: { w: Math.round(d.size.width * d.scaleFactor), h: Math.round(d.size.height * d.scaleFactor), hz: d.displayFrequency || 60 },
     // o Chromium está usando a placa?
-    encode: on(feat.video_encode),
+    encode: !swEncode && !amdGpu && on(feat.video_encode),
     decode: on(feat.video_decode),
     compositing: on(feat.gpu_compositing),
     // placa de verdade existe mas o Chromium está em software (e já tentamos sem o sandbox da GPU, ou não dá)
     accel, // a pessoa deixou a aceleração ligada nas configurações?
-    softwareFallback: accel && real.length > 0 && !on(feat.video_encode),
+    softwareFallback: accel && real.length > 0 && (swEncode || amdGpu ? !on(feat.gpu_compositing) && !on(feat.video_decode) : !on(feat.video_encode)),
     noSandbox: !!gpuFlag && fs.existsSync(gpuFlag),
   };
   return hw;
@@ -60,10 +68,15 @@ async function collect({ app, screen, gpuFlag, accel = true }) {
 function needsHeal(hw) {
   return hw.softwareFallback && !hw.noSandbox;
 }
+function needsSwEncode(hw) {
+  return hw.accel && hw.amdGpu && !hw.swEncode;
+}
+function dropSwEncode(hw) {
+  return !hw.amdGpu && hw.swEncode;
+}
 
 // Qualidade recomendada para esta máquina. O H.264 do OpenH264 gastou menos CPU que VP8, VP9 e AV1 nas medições
-// (2 ms contra 3 a 13 ms por quadro 720p), e com a placa ativa o encode sai da CPU de vez: o que o League precisa,
-// já que o jogo ocupa o processador.
+// (~5 ms por quadro 720p60 num Ryzen 5 5500), e em placas NVIDIA/Intel o encode sai da CPU de vez.
 function recommend(hw) {
   const screenH = hw.display?.h || 1080;
   let res, fps, why;
@@ -76,11 +89,11 @@ function recommend(hw) {
   } else if (hw.threads >= 16) {
     res = 1080;
     fps = 60;
-    why = 'processador forte: 1080p60 no processador';
+    why = 'processador forte: 1080p60 liso no OpenH264';
   } else if (hw.threads >= 8) {
     res = 720;
     fps = 60;
-    why = '720p60 no processador: liso e sem pesar no jogo';
+    why = '720p60 liso e estável sem pesar no jogo nem na placa de vídeo';
   } else if (hw.threads >= 6) {
     res = 720;
     fps = 30;
@@ -98,4 +111,4 @@ function recommend(hw) {
   return { res, fps, codec: 'h264', mode: 'motion', why };
 }
 
-module.exports = { collect, needsHeal, recommend };
+module.exports = { collect, needsHeal, needsSwEncode, dropSwEncode, recommend };

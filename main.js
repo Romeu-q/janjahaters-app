@@ -13,7 +13,11 @@ if (!app.requestSingleInstanceLock()) app.quit();
 // Em alguns PCs (antivírus/drivers) o sandbox da GPU derruba o processo de GPU na hora.
 // Se isso acontecer, o app lembra e reabre sem esse sandbox; nos outros PCs ele continua ligado.
 const GPU_FLAG = path.join(app.getPath('userData'), 'gpu-no-sandbox');
+const SW_ENC_FLAG = path.join(app.getPath('userData'), 'gpu-sw-encode');
 if (fs.existsSync(GPU_FLAG)) app.commandLine.appendSwitch('disable-gpu-sandbox');
+// Placas AMD no Windows: desliga só o encoder MediaFoundation (AMDh264Encoder trava em ~20 fps e gera rajadas de pacotes);
+// decodificação D3D11 e interface continuam aceleradas na placa de vídeo.
+if (fs.existsSync(SW_ENC_FLAG)) app.commandLine.appendSwitch('disable-accelerated-video-encode');
 app.on('child-process-gone', (e, details) => {
   if (details.type !== 'GPU' || fs.existsSync(GPU_FLAG) || details.reason === 'clean-exit' || details.reason === 'killed') return;
   try {
@@ -32,16 +36,26 @@ app.on('child-process-gone', (e, details) => {
 const hardware = require('./hardware');
 let hwPromise = null;
 function hwInfo() {
-  hwPromise ||= hardware.collect({ app, screen: require('electron').screen, gpuFlag: GPU_FLAG, accel: !!prefs().gpu }).then((hw) => {
+  hwPromise ||= hardware.collect({ app, screen: require('electron').screen, gpuFlag: GPU_FLAG, swEncodeFlag: SW_ENC_FLAG, accel: !!prefs().gpu }).then((hw) => {
     hw.rec = hardware.recommend(hw);
     if (process.env.JANJA_HW_DEBUG) console.log('[hardware]', JSON.stringify(hw));
-    if (hardware.needsHeal(hw) && !process.env.JANJA_NO_HEAL) {
+    if (hardware.dropSwEncode(hw)) {
+      try {
+        fs.unlinkSync(SW_ENC_FLAG);
+      } catch {}
+    }
+    const healGpu = hardware.needsHeal(hw);
+    const healEnc = hardware.needsSwEncode(hw);
+    if ((healGpu || healEnc) && !process.env.JANJA_NO_HEAL) {
       try {
         fs.mkdirSync(path.dirname(GPU_FLAG), { recursive: true });
-        fs.writeFileSync(GPU_FLAG, 'software-fallback');
-        console.log('[hardware] Chromium em software com placa presente: reabrindo sem o sandbox da GPU');
-        app.relaunch();
-        app.exit(0);
+        if (healGpu) fs.writeFileSync(GPU_FLAG, 'software-fallback');
+        if (healEnc) fs.writeFileSync(SW_ENC_FLAG, 'amd-amf');
+        if (!callState) {
+          console.log('[hardware] ajustando flags de vídeo e reabrindo uma vez');
+          app.relaunch();
+          app.exit(0);
+        }
       } catch {}
     }
     return hw;
@@ -327,7 +341,7 @@ app.on('second-instance', (e, argv) => {
 });
 
 app.whenReady().then(async () => {
-  setTimeout(() => hwInfo().catch(() => {}), 4000); // com a janela já aberta; a reabertura (se precisar) é rápida
+  setTimeout(() => hwInfo().catch(() => {}), 1200); // com a janela já aberta; a reabertura (se precisar) acontece antes de entrar na call
   const allowed = new Set(['media', 'display-capture', 'notifications', 'clipboard-sanitized-write', 'fullscreen']);
   session.defaultSession.setPermissionRequestHandler((wc, permission, cb) => cb(allowed.has(permission)));
   session.defaultSession.setPermissionCheckHandler((wc, permission) => allowed.has(permission));

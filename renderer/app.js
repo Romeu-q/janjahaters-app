@@ -420,7 +420,7 @@ const settings = Object.assign(
   store.get('settings', {}),
 );
 if (!['cloudflare', 'auto', 'p2p'].includes(settings.netMode)) settings.netMode = 'auto';
-if (!['auto', 'h264', 'av1'].includes(settings.stream?.codec)) settings.stream = { ...settings.stream, codec: 'h264' }; // VP8/VP9 saíram
+if (!['auto', 'h264', 'vp8', 'av1'].includes(settings.stream?.codec)) settings.stream = { ...settings.stream, codec: 'h264' }; // VP9 saiu
 // 2.10.3: a 2.10.2 mandava todo mundo pelo TURN (mais atraso, sem aliviar quem transmite e gastando a cota).
 // Volta todos para o Automático uma vez; quem quiser o servidor escolhe de novo no menu do ping.
 if ((settings.netVersion || 0) < 1) {
@@ -1877,7 +1877,8 @@ const applyPtt = () => (VISIT ? Promise.resolve(false) : window.desk?.pttSet?.(s
 applyPtt();
 
 // cada amigo no mesmo canal de voz recebe exatamente os streams certos
-// Quem só fala comigo pelo TURN (sem conexão direta) — só esses recebem/mandam a stream pelo servidor.
+// O SFU da Cloudflare entra quando 2+ amigos assistem (1 encode/upload só em vez de 1 por pessoa),
+// quando alguém está via TURN (sem caminho direto) ou quando o modo Cloudflare foi escolhido.
 const relayed = (pid) => !!net.get(pid)?.relay;
 function syncMedia() {
   if (!room) return;
@@ -1885,7 +1886,7 @@ function syncMedia() {
     const both = !!C.ch && p.voice?.ch === C.ch && canSeeChannel(p.user?.id, C.ch);
     // a tela só vai para quem clicou em "Assistir"
     // a câmera vai para todo mundo da call (como no Discord); a tela só para quem clicou em Assistir
-    const viaSfu = SFU.pub?.ready && SFU.pub.stream === C.screen && p.voice?.sfuOk && relayed(p.pid);
+    const viaSfu = SFU.pub?.ready && SFU.pub.stream === C.screen && p.voice?.sfuOk;
     const out = both ? { mic: chCan(me.id, C.ch, P.Speak) ? C.mic : null, cam: C.cam, screen: p.voice.watch?.includes(selfId) && !viaSfu ? C.screen : null } : {};
     if (!C.sent.has(p.pid)) C.sent.set(p.pid, new Map());
     const sent = C.sent.get(p.pid);
@@ -1905,6 +1906,8 @@ function syncMedia() {
     }
     if (!both) dropMedia(p);
   }
+  tuneSenders();
+  setTimeout(tuneSenders, 250);
   setTimeout(tuneSenders, 1500);
   setTimeout(tuneSenders, 5000);
   sfuSync();
@@ -1956,20 +1959,30 @@ async function sfuPublish(stream) {
   const pc = new NativeRTCPeerConnection({ iceServers: SFU_ICE, bundlePolicy: 'max-bundle' });
   const pub = { pc, stream, session: '', names: {}, mids: [], ready: false };
   try {
-    const tx = stream.getTracks().map((t) => ({ t, tr: pc.addTransceiver(t, { direction: 'sendonly', streams: [stream] }) }));
+    const q = streamTarget();
+    const tx = stream.getTracks().map((t) => ({
+      t,
+      tr: pc.addTransceiver(t, {
+        direction: 'sendonly',
+        streams: [stream],
+        sendEncodings: [t.kind === 'video' ? { maxBitrate: q.bitrate, maxFramerate: q.fps, scaleResolutionDownBy: 1 } : { maxBitrate: (settings.stream.audioRate || 192) * 1000 }],
+      }),
+    }));
     for (const { t, tr } of tx) setVideoCodecs(tr, t);
-    await pc.setLocalDescription(await pc.createOffer());
+    const rawOffer = await pc.createOffer();
+    await pc.setLocalDescription({ type: rawOffer.type, sdp: hifiOpus(rawOffer.sdp) });
     await waitIce(pc);
     const { sessionId } = await sfuApi('POST', '/session');
     pub.session = sessionId;
     const tag = randId(6);
     const tracks = tx.map(({ t, tr }) => ({ location: 'local', mid: tr.mid, trackName: t.kind + '-' + tag }));
     const r = await sfuApi('POST', '/session/' + sessionId + '/tracks', { sessionDescription: { type: 'offer', sdp: pc.localDescription.sdp }, tracks });
-    await pc.setRemoteDescription(r.sessionDescription);
+    await pc.setRemoteDescription({ type: r.sessionDescription.type, sdp: fastStartVideo(r.sessionDescription.sdp) });
     await waitConnected(pc);
     for (const x of tracks) pub.names[x.trackName.split('-')[0]] = x.trackName;
     pub.mids = tracks.map((x) => x.mid);
     pub.ready = true;
+    tuneSenders();
     pc.addEventListener('connectionstatechange', () => {
       if (pc.connectionState !== 'failed' || SFU.pub !== pub) return;
       console.warn('SFU: a stream caiu no servidor; voltando para direto');
@@ -2028,9 +2041,10 @@ function sfuViewFailed(pid) {
 }
 function sfuSync() {
   if (!SFU_URL) return;
-  // publicar: minha tela, enquanto estou na call
-  // só publica no servidor se alguém assistindo está sem conexão direta comigo
-  const needSfu = [...peers.values()].some((p) => p.voice?.ch === C.ch && p.voice?.watch?.includes(selfId) && p.voice?.sfuOk && relayed(p.pid));
+  // publicar: usa o SFU quando 2+ amigos assistem (codifica e sobe 1 cópia só em vez de N cópias),
+  // quando alguém assistindo está via TURN ou quando a rota escolhida é o servidor Cloudflare.
+  const sfuWatchers = [...peers.values()].filter((p) => p.voice?.ch === C.ch && p.voice?.watch?.includes(selfId) && p.voice?.sfuOk);
+  const needSfu = sfuWatchers.length >= 2 || (sfuWatchers.length === 1 && (settings.netMode === 'cloudflare' || relayed(sfuWatchers[0].pid)));
   const want = C.ch && C.screen && needSfu && SFU.failedFor !== C.screen ? C.screen : null;
   if (SFU.pubFor !== want) {
     const old = SFU.pub;
@@ -2057,15 +2071,15 @@ function sfuSync() {
       );
     sendHi();
   }
-  // assistir: puxa do servidor a stream de quem eu escolhi assistir
+  // assistir: se quem transmite publicou a stream no servidor (voice.sfu presente), puxa de lá
   for (const [pid, pull] of SFU.pulls) {
     const s = peers.get(pid)?.voice?.sfu;
-    if (!C.watching.has(pid) || !s || s.s !== pull.info.s || s.v !== pull.info.v || !relayed(pid)) sfuStopPull(pid);
+    if (!C.watching.has(pid) || !s || s.s !== pull.info.s || s.v !== pull.info.v) sfuStopPull(pid);
   }
   if (SFU.viewBad) return;
   for (const pid of C.watching) {
     const s = peers.get(pid)?.voice?.sfu;
-    if (!s || SFU.pulls.has(pid) || !relayed(pid)) continue; // com conexão direta, a stream chega direto
+    if (!s || SFU.pulls.has(pid)) continue;
     sfuPull(pid, s).catch((err) => {
       console.warn('SFU: não consegui assistir pelo servidor', err);
       if (SFU.pulls.has(pid)) sfuViewFailed(pid);
@@ -2182,62 +2196,65 @@ function paintNet() {
 }
 
 function activeScreenViewers() {
-  let n = 0;
+  let n = SFU.pub?.ready && SFU.pub.stream === C.screen ? 1 : 0;
   for (const [, sent] of C.sent) if (sent.has('screen')) n++;
   return Math.max(1, n);
+}
+function tuneSender(sender, viewers = activeScreenViewers()) {
+  const t = sender?.track;
+  if (!t) return;
+  const params = sender.getParameters();
+  if (!params.encodings?.length) return;
+  const antiPing = settings.antiPing !== false;
+  if (C.screen?.getVideoTracks().includes(t)) {
+    const q = streamTarget();
+    // No modo Anti-Ping, divide o bitrate só quando o próprio PC está enviando várias cópias P2P simultâneas
+    const viewerScale = antiPing && viewers > 1 ? Math.max(0.38, 1 / Math.pow(viewers, 0.65)) : 1;
+    const maxCap = q.preset === 'ultralight' ? 900_000 : q.preset === 'potato' ? 1_800_000 : Infinity;
+    const capH = t.getSettings?.().height || 0;
+    const targetH = q.res ? Math.min(q.res, capH || q.res) : capH;
+    const scale = capH && targetH && capH > targetH ? Math.max(1, Math.round((capH / targetH) * 100) / 100) : 1;
+    params.encodings[0].maxBitrate = Math.min(maxCap, Math.round(q.bitrate * viewerScale));
+    params.encodings[0].maxFramerate = q.fps;
+    params.encodings[0].scaleResolutionDownBy = scale;
+    // Prioridade baixa na rede para o vídeo: sua voz e os pacotes de ping (ICE/STUN) passam sempre na frente!
+    params.encodings[0].priority = params.encodings[0].networkPriority = antiPing ? 'low' : 'medium';
+    params.degradationPreference = { motion: 'maintain-framerate', detail: 'maintain-resolution', balanced: 'balanced' }[q.mode];
+  } else if (C.cam?.getVideoTracks().includes(t)) {
+    params.encodings[0].maxBitrate = antiPing ? 1_000_000 : 1_500_000; // câmera 720p
+    params.encodings[0].maxFramerate = 30;
+    params.encodings[0].priority = params.encodings[0].networkPriority = 'low';
+  } else if (C.screen?.getAudioTracks().includes(t)) {
+    params.encodings[0].maxBitrate = (settings.stream.audioRate || 192) * 1000; // som do PC na stream
+    params.encodings[0].priority = params.encodings[0].networkPriority = antiPing ? 'medium' : 'high';
+  } else if (C.mic?.getAudioTracks().includes(t)) {
+    params.encodings[0].maxBitrate = 64_000;
+    // Prioridade máxima para o microfone nunca atrasar nem picotar durante streams
+    params.encodings[0].priority = params.encodings[0].networkPriority = 'high';
+  } else return;
+  sender.setParameters(params).catch(() => {
+    delete params.degradationPreference; // versões que não aceitam esse campo
+    sender.setParameters(params).catch(() => {});
+  });
 }
 function tuneSenders() {
   if (!room) return;
   const viewers = activeScreenViewers();
-  const antiPing = settings.antiPing !== false;
   for (const pc of [...peerConnections().map((x) => x[1]), ...(SFU.pub ? [SFU.pub.pc] : [])]) {
-    for (const sender of pc.getSenders?.() || []) {
-      const t = sender.track;
-      if (!t) continue;
-      const params = sender.getParameters();
-      if (!params.encodings?.length) continue;
-      if (C.screen?.getVideoTracks().includes(t)) {
-        const q = streamTarget();
-        // No modo Anti-Ping, divide o bitrate automaticamente quando mais de 1 amigo assiste para não saturar o upload
-        const viewerScale = antiPing && viewers > 1 ? Math.max(0.38, 1 / Math.pow(viewers, 0.65)) : 1;
-        const maxCap = q.preset === 'ultralight' ? 900_000 : q.preset === 'potato' ? 1_800_000 : Infinity;
-        params.encodings[0].maxBitrate = Math.min(maxCap, Math.round(q.bitrate * viewerScale));
-        params.encodings[0].maxFramerate = q.fps;
-        params.encodings[0].scaleResolutionDownBy = 1;
-        // Prioridade baixa na rede para o vídeo: sua voz e os pacotes de ping (ICE/STUN) passam sempre na frente!
-        params.encodings[0].priority = params.encodings[0].networkPriority = antiPing ? 'low' : 'medium';
-        params.degradationPreference = { motion: 'maintain-framerate', detail: 'maintain-resolution', balanced: 'balanced' }[q.mode];
-      } else if (C.cam?.getVideoTracks().includes(t)) {
-        params.encodings[0].maxBitrate = antiPing ? 1_000_000 : 1_500_000; // câmera 720p
-        params.encodings[0].maxFramerate = 30;
-        params.encodings[0].priority = params.encodings[0].networkPriority = 'low';
-      } else if (C.screen?.getAudioTracks().includes(t)) {
-        params.encodings[0].maxBitrate = (settings.stream.audioRate || 192) * 1000; // som do PC na stream
-        params.encodings[0].priority = params.encodings[0].networkPriority = antiPing ? 'medium' : 'high';
-      } else if (C.mic?.getAudioTracks().includes(t)) {
-        params.encodings[0].maxBitrate = 64_000;
-        // Prioridade máxima para o microfone nunca atrasar nem picotar durante streams
-        params.encodings[0].priority = params.encodings[0].networkPriority = 'high';
-      } else continue;
-      sender.setParameters(params).catch(() => {
-        delete params.degradationPreference; // versões que não aceitam esse campo
-        sender.setParameters(params).catch(() => {});
-      });
-    }
+    for (const sender of pc.getSenders?.() || []) tuneSender(sender, viewers);
   }
 }
 
 // Codec escolhido: a stream de tela entra na conexão com ele em primeiro lugar na negociação
-// Vídeo só em H.264 ou AV1 (VP8/VP9 fora): a conexão oferece só esses dois, com o escolhido primeiro.
-// Vale para a live e a câmera, nas conexões diretas e no envio para o servidor.
-const CODEC_MIME = { h264: 'video/H264', av1: 'video/AV1' };
+// H.264 é o padrão (OpenH264 rápido em AMD, NVENC em NVIDIA); VP8 e AV1 ficam disponíveis como opção.
+const CODEC_MIME = { h264: 'video/H264', vp8: 'video/VP8', av1: 'video/AV1' };
 const CODEC_AUX = new Set(['video/rtx', 'video/red', 'video/ulpfec', 'video/flexfec-03']); // reenvio e correção de erros
-const streamCodec = () => (settings.stream.codec === 'av1' ? 'av1' : 'h264');
+const streamCodec = () => (CODEC_MIME[settings.stream.codec] ? settings.stream.codec : 'h264');
 function videoCodecPrefs(primary) {
   const caps = RTCRtpReceiver.getCapabilities('video')?.codecs || [];
   const want = [CODEC_MIME[primary], ...Object.values(CODEC_MIME).filter((m) => m !== CODEC_MIME[primary])];
   const main = want.flatMap((m) => caps.filter((c) => c.mimeType === m));
-  if (!main.length) return null; // PC sem nenhum dos dois: deixa o padrão (melhor que ficar sem vídeo)
+  if (!main.length) return null; // PC sem nenhum dos codecs: deixa o padrão (melhor que ficar sem vídeo)
   return [...main, ...caps.filter((c) => CODEC_AUX.has(c.mimeType))];
 }
 function setVideoCodecs(tr, track) {
@@ -2253,6 +2270,7 @@ const nativeAddTrack = RTCPeerConnection.prototype.addTrack;
 RTCPeerConnection.prototype.addTrack = function (track, ...streams) {
   const sender = nativeAddTrack.call(this, track, ...streams);
   setVideoCodecs(this.getTransceivers().find((x) => x.sender === sender), track);
+  queueMicrotask(() => tuneSender(sender));
   return sender;
 };
 
@@ -2282,6 +2300,19 @@ function hifiOpus(sdp) {
   }
   return sdp;
 }
+// Vídeo sem rampa lenta de 300 kbps: começa a estimativa em 2 Mbps (piso 500 kbps) para já abrir nítido;
+// o teto real de cada stream é controlado pelo tuneSenders (maxBitrate).
+function fastStartVideo(sdp) {
+  for (const [, pt] of sdp.matchAll(/a=rtpmap:(\d+) (?:H264|VP8|AV1)\/90000/gi)) {
+    let hit = false;
+    sdp = sdp.replace(new RegExp(`a=fmtp:${pt} ([^\\r\\n]*)`), (line, params) => {
+      hit = true;
+      return /x-google-start-bitrate=/i.test(params) ? line : `${line};x-google-start-bitrate=2000;x-google-min-bitrate=500`;
+    });
+    if (!hit) sdp = sdp.replace(new RegExp(`(a=rtpmap:${pt} [^\\r\\n]*\\r?\\n)`), `$1a=fmtp:${pt} x-google-start-bitrate=2000;x-google-min-bitrate=500\r\n`);
+  }
+  return sdp;
+}
 const nativeSetLocal = RTCPeerConnection.prototype.setLocalDescription;
 RTCPeerConnection.prototype.setLocalDescription = async function (desc) {
   // a biblioteca de P2P chama sem argumento; aqui a oferta/resposta é gerada para poder ser ajustada
@@ -2289,8 +2320,14 @@ RTCPeerConnection.prototype.setLocalDescription = async function (desc) {
     if (this.signalingState === 'have-remote-offer' || this.signalingState === 'have-local-pranswer') desc = await this.createAnswer();
     else if (this.signalingState === 'stable' || this.signalingState === 'have-local-offer') desc = await this.createOffer();
   }
-  if (desc?.sdp && (desc.type === 'offer' || desc.type === 'answer')) desc = { type: desc.type, sdp: hifiOpus(desc.sdp) };
+  if (desc?.sdp && (desc.type === 'offer' || desc.type === 'answer')) desc = { type: desc.type, sdp: fastStartVideo(hifiOpus(desc.sdp)) };
   return nativeSetLocal.call(this, desc);
+};
+const nativeSetRemote = RTCPeerConnection.prototype.setRemoteDescription;
+RTCPeerConnection.prototype.setRemoteDescription = function (desc) {
+  // aplica também na resposta recebida (vale mesmo que o amigo ainda esteja numa versão anterior)
+  if (desc?.sdp && (desc.type === 'offer' || desc.type === 'answer')) desc = { type: desc.type, sdp: fastStartVideo(desc.sdp) };
+  return nativeSetRemote.call(this, desc);
 };
 
 function onPeerStream(stream, pid, meta) {
@@ -2548,6 +2585,7 @@ const RES_OPTS = [
 const FPS_OPTS = [5, 10, 15, 20, 24, 30, 48, 60, 90, 120, 144];
 const CODEC_OPTS = [
   ['h264', 'H.264 (o mais leve para o processador)'],
+  ['vp8', 'VP8 (muito fluido e compatível em qualquer placa)'],
   ['av1', 'AV1 (imagem melhor na mesma internet; pesa bem mais no processador)'],
 ];
 const CONTENT_HINT = { motion: 'motion', detail: 'detail', balanced: '' };
@@ -2557,7 +2595,15 @@ let HW = null;
 function hwLabel(h) {
   const gpu = h.gpu ? h.gpu.replace(/^(AMD|NVIDIA|Intel)\(R\)\s*/i, '').replace(/^(AMD|NVIDIA)\s+/i, '') : 'sem placa de vídeo';
   const cpu = h.cpu.replace(/\(R\)|\(TM\)|\d+-Core Processor|Processor/g, '').replace(/\s+/g, ' ').trim();
-  const use = !h.gpu ? '' : h.accel === false ? ' · aceleração da placa desligada (lives no processador)' : h.encode ? ' · placa de vídeo ativa no app' : ' · a placa de vídeo NÃO está sendo usada pelo app (encode no processador)';
+  const use = !h.gpu
+    ? ''
+    : h.accel === false
+      ? ' · aceleração da placa desligada (lives no processador)'
+      : h.encode
+        ? ' · placa de vídeo ativa no app'
+        : h.swEncode || h.amdGpu
+          ? ' · placa ativa no app (encode em OpenH264 para não travar na AMD)'
+          : ' · a placa de vídeo NÃO está sendo usada pelo app (encode no processador)';
   return `Seu PC: ${cpu} (${h.threads} threads) · ${gpu} · ${h.ramGb} GB${use}`;
 }
 function applyHw(h) {
@@ -2611,7 +2657,7 @@ setInterval(async () => {
   const te = out.totalEncodeTime || 0;
   const encMs = encPrev && fe > encPrev.fe ? ((te - encPrev.te) / (fe - encPrev.fe)) * 1000 : 0;
   encPrev = { fe, te };
-  const slow = !HW?.encode && encMs > (1000 / q.fps) * 0.9; // na placa o tempo é de fila, não de CPU
+  const slow = encMs > (1000 / q.fps) * 0.85; // quadro levando quase todo o intervalo disponível (CPU ou GPU)
   cpuHits = out.qualityLimitationReason === 'cpu' || slow ? cpuHits + 1 : 0;
   if (cpuHits < 3) return; // 3 leituras seguidas (6 s): não reage a um soluço
   cpuHits = 0;
@@ -2637,9 +2683,12 @@ function codecOptions() {
   return [['auto', 'Automático (H.264)'], ...CODEC_OPTS.filter(([k]) => have.has(CODEC_MIME[k]))];
 }
 function autoBitrate(q, w, h) {
-  // 720p60 ≈ 6,6 Mbps e 1080p60 = 12 Mbps em H.264 (call entre amigos: imagem limpa em movimento); AV1 comprime melhor
-  const perPixel = q.codec === 'av1' ? 0.075 : 0.12;
-  return Math.round(clamp(w * h * q.fps * perPixel, 2_500_000, 12_000_000));
+  // Taxas calibradas para WebRTC UDP sem estourar buffer de roteador/Wi-Fi (o teto antigo de 12 Mbps causava
+  // perda de keyframes e congelamentos de vários segundos): 720p60 ≈ 4,0 Mbps; 1080p30 ≈ 4,5 Mbps; 1080p60 ≈ 6,0 Mbps.
+  if (q.mode === 'detail') return Math.round(clamp(w * h * Math.max(q.fps, 20) * 0.075, 1_800_000, 4_500_000));
+  const perPixel = q.codec === 'av1' ? 0.05 : 0.072;
+  const maxByRes = h <= 480 ? 1_800_000 : h <= 720 ? 4_200_000 : h <= 1080 ? 6_000_000 : 8_500_000;
+  return Math.round(clamp(w * h * q.fps * perPixel, 1_200_000, maxByRes));
 }
 // o que a stream deve usar agora (a taxa automática sai da resolução real capturada)
 function adapted(q) {
@@ -2904,16 +2953,20 @@ const LOOPBACK_AUDIO = {
 // quadros por segundo mesmo pedindo 30 (medido no mesmo PC e na mesma tela: getDisplayMedia 2 fps, desktop
 // 22 fps), e a stream parecia travada para quem assistia.
 function desktopVideo(sourceId, q) {
+  q = adapted(q);
   const h = q.res || 1080;
   const antiPing = settings.antiPing !== false || q.preset === 'potato' || q.preset === 'ultralight';
+  // Sem minFrameRate o capturador de tela do Chromium no Windows cai para ~5-8 fps em várias janelas/jogos.
+  // No Anti-Ping seguramos o piso em até 30 fps (fluido sem gastar à toa com a tela parada) e o teto em q.fps.
+  const minFps = q.preset === 'ultralight' ? Math.min(q.fps, 15) : q.preset === 'potato' ? Math.min(q.fps, 20) : antiPing ? Math.min(q.fps, 30) : q.fps;
   const mandatory = {
     chromeMediaSource: 'desktop',
     chromeMediaSourceId: sourceId,
     maxWidth: Math.round((h * 16) / 9),
     maxHeight: h,
+    minFrameRate: minFps,
     maxFrameRate: q.fps,
   };
-  if (!antiPing) mandatory.minFrameRate = q.fps;
   return navigator.mediaDevices.getUserMedia({
     audio: false,
     video: { mandatory },
@@ -6278,6 +6331,7 @@ function renderStage() {
     if (!stageKeys.has('camfocus:' + fm.key)) springIn(t);
     keysNow.add('camfocus:' + fm.key);
     for (const vid of stage.querySelectorAll('video')) vid.play().catch(() => {});
+    syncSelfPreview();
     stageKeys = keysNow;
     return renderControls();
   }
@@ -6388,6 +6442,7 @@ function renderStage() {
     for (const m of members) strip.append(memberThumb(m));
     stage.append(main, stripResizer(), strip);
     for (const vid of stage.querySelectorAll('video')) vid.play().catch(() => {});
+    syncSelfPreview();
   }
   stageKeys = keysNow;
   renderControls();
@@ -6639,10 +6694,21 @@ function openView(id) {
   if ($('#btnPins')) $('#btnPins').hidden = !text;
 }
 addEventListener('focus', () => textChatCh() && markRead(textChatCh()));
-// sem foco, as animações decorativas param (style.css: html.bg); voltam ao clicar no app
-const syncBg = () => document.documentElement.classList.toggle('bg', !document.hasFocus());
+// sem foco, as animações decorativas e a prévia local ("Sua tela") pausam para poupar a GPU durante o jogo
+function syncSelfPreview() {
+  const v = C.screen && videoEls.get(C.screen.id);
+  if (!v) return;
+  const show = (document.hasFocus() && !document.hidden) || document.pictureInPictureElement === v;
+  if (show) v.paused && v.play().catch(() => {});
+  else !v.paused && v.pause();
+}
+const syncBg = () => {
+  document.documentElement.classList.toggle('bg', !document.hasFocus());
+  syncSelfPreview();
+};
 addEventListener('focus', syncBg);
 addEventListener('blur', syncBg);
+document.addEventListener('visibilitychange', syncSelfPreview);
 syncBg();
 
 // ============================================================ canais
