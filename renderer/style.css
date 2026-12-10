@@ -1808,3 +1808,55 @@ html.mobile .sq-grid { grid-template-columns: 1fr; }
 
 /* janela sem foco (jogando, outra janela na frente): animações decorativas param, para não gastar CPU/GPU redesenhando */
 html.bg *, html.bg *::before, html.bg *::after { animation-play-state: paused !important; }
+
+/* bolão do The Game Awards (aba TGA do painel da direita) */
+.bol-pane { gap: 0; }
+.bol-top { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 12px; border-bottom: 1px solid var(--line); }
+.bol-title { display: flex; flex-direction: column; gap: 2px; }
+.bol-title b { font-size: 14px; font-weight: 600; }
+.bol-title small { font-size: 12px; }
+.bol-rank { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: thin; }
+.bol-rank p { margin: 0; }
+.bol-rk { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px 0 6px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel-2); font-size: 12px; }
+.bol-rk.me { border-color: var(--accent); }
+.bol-rk:first-child .bol-pos { color: #e3b341; }
+.bol-pos, .bol-pts { font-variant-numeric: tabular-nums; }
+.bol-pts { font-weight: 600; }
+.bol-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.bol-mode { display: inline-flex; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.bol-mode button { height: 28px; padding: 0 10px; border: 0; border-radius: 0; background: transparent; color: var(--muted); font-weight: 500; font-size: 12px; cursor: pointer; }
+.bol-mode button.on { background: var(--panel-2); color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); }
+.bol-hint { margin: 0; }
+.bol-list { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 10px; padding: 12px; }
+.bol-cat { border: 1px solid var(--line); border-radius: var(--radius); padding: 10px; background: var(--panel-2); }
+.bol-cat.done { border-color: color-mix(in srgb, #e3b341 50%, var(--line)); }
+.bol-cat-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+.bol-cat-head h3 { margin: 0; font-size: 13px; font-weight: 600; }
+.bol-badge { font-size: 11px; padding: 1px 6px; border-radius: 4px; background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.bol-todo { margin-left: auto; font-size: 11px; color: var(--accent); }
+.bol-cat-sub { margin: -4px 0 8px; font-size: 12px; color: var(--muted); }
+.bol-noms { display: flex; flex-direction: column; gap: 6px; }
+.bol-nom { position: relative; display: flex; align-items: center; gap: 10px; padding: 6px; text-align: left; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); color: var(--text); cursor: pointer; font: inherit; }
+.bol-nom:hover { border-color: color-mix(in srgb, var(--line) 40%, var(--muted)); }
+.bol-nom.mine { border-color: var(--accent); background: var(--accent-soft); }
+.bol-nom.win { border-color: #e3b341; background: color-mix(in srgb, #e3b341 16%, var(--panel)); }
+.bol-nom.lose { opacity: .5; }
+.bol-cover { flex: none; width: 40px; height: 54px; border-radius: 4px; overflow: hidden; background: var(--panel-2); display: grid; place-items: center; color: var(--muted); font-size: 16px; }
+.bol-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.bol-nom-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.bol-nom-txt b { font-size: 13px; font-weight: 500; line-height: 17px; }
+.bol-nom-txt small { font-size: 11px; line-height: 14px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bol-mark { flex: none; }
+.bol-nom.mine .bol-mark { color: var(--accent); }
+.bol-nom.win .bol-mark { color: #e3b341; }
+.bol-faces { display: flex; align-items: center; margin-top: 3px; }
+.bol-faces .avatar { width: 20px; height: 20px; min-width: 20px; font-size: 10px; margin-left: -5px; box-shadow: 0 0 0 2px var(--panel); }
+.bol-faces .avatar:first-child { margin-left: 0; }
+.bol-more { font-size: 11px; color: var(--muted); margin-left: 4px; }
+.bol-call { text-align: center; width: min(380px, 92vw); }
+.bol-call[open] { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.bol-call h2 { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: .02em; }
+.bol-call p { margin: 0; }
+.bol-call-icon { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, #e3b341 18%, transparent); color: #e3b341; }
+.bol-call-icon svg { width: 28px; height: 28px; }
+.bol-call menu { justify-content: center; width: 100%; }

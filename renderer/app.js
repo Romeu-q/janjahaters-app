@@ -4,6 +4,7 @@ import { animate, stagger } from 'motion';
 import { buildMicChain } from './mic-chain.js';
 import * as ident from './identity.js';
 import { initDM } from './dm.js';
+import { initBolao, BOL_LOCK } from './bolao.js';
 import {
   createElement,
   ArrowDown,
@@ -101,6 +102,7 @@ import {
   Heart,
   Flame,
   Wand2,
+  Trophy,
 } from 'lucide';
 
 // ============================================================ utilidades
@@ -155,6 +157,7 @@ function fmtTime(ms) {
 
 // ----- ícones (lucide) -----
 const ICONS = {
+  trophy: Trophy,
   'arrow-down': ArrowDown,
   video: Video,
   'video-off': VideoOff,
@@ -578,7 +581,8 @@ const sfx = {
 //   grp  nome do grupo            ch  canal (texto/voz)       msg  mensagem
 //   q    música na fila de um canal de voz                   pb   o que está tocando num canal de voz
 //   snd  som do soundboard (o áudio em si vai pelo armazenamento de arquivos)
-const KINDS = new Set(['grp', 'ch', 'msg', 'q', 'pb', 'snd', 'rx', 'emo', 'pin', 'cat', 'role', 'mem', 'ban', 'rekey', 'rpgc', 'rpgk', 'rpgs', 'rpgr']);
+const KINDS = new Set(['grp', 'ch', 'msg', 'q', 'pb', 'snd', 'rx', 'emo', 'pin', 'cat', 'role', 'mem', 'ban', 'rekey', 'rpgc', 'rpgk', 'rpgs', 'rpgr', 'bol']);
+let bolao = null; // bolão do The Game Awards (bolao.js)
 const recs = new Map();
 let clock = 0;
 const tick = () => (clock = Math.max(Date.now(), clock + 1));
@@ -601,7 +605,7 @@ function seed() {
 // Depois desta data, registro sem assinatura não vale (até lá, quem ainda não atualizou continua aparecendo).
 const SIGNED_SINCE = Date.UTC(2026, 10, 8, 12);
 // tipos em que o "uid" do registro é o autor: tem que ser quem assinou
-const AUTHORED = new Set(['msg', 'rx', 'pin']);
+const AUTHORED = new Set(['msg', 'rx', 'pin', 'bol']);
 let rejectedRecs = 0;
 function put(rec) {
   // a minha mudança sempre vence a versão que tenho agora, mesmo que o relógio de um amigo esteja
@@ -866,6 +870,9 @@ function permitted(r, cur) {
       return by === groupOwner() || (!!r.uid && r.uid === by && (!cur || cur.uid === by) && !r.npc);
     case 'rpgr':
       return cur ? r.uid === cur.uid || by === groupOwner() : r.uid === by;
+    // bolão: o voto é só de quem votou; o vencedor qualquer um do grupo marca
+    case 'bol':
+      return r.t === 'v' ? r.uid === by && (!cur || cur.uid === by) && r.v < BOL_LOCK : r.t === 'w';
   }
   return true;
 }
@@ -1011,6 +1018,7 @@ function onRecsChanged(list) {
     if ($('#serverDlg').open) renderAdmin();
   }
   if (kinds.has('rekey')) onRekey(list.find((r) => r.k === 'rekey'));
+  if (kinds.has('bol')) bolao?.onRecs(list);
   if (kinds.has('rpgc') || kinds.has('rpgk') || kinds.has('rpgs') || kinds.has('rpgr') || kinds.has('grp')) onRpgRecs(list);
   if (kinds.has('emo') || kinds.has('pin')) for (const { box, ch } of chatBoxes()) renderChat(box, ch, true);
   if (kinds.has('rx')) refreshReactions(new Set(list.filter((r) => r.k === 'rx').map((r) => r.msg)));
@@ -5704,13 +5712,14 @@ function selectTab(tab) {
   if (tab === currentTab) return;
   currentTab = tab;
   $$('.tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === tab));
-  const panes = { people: $('#panePeople'), chat: $('#paneChat'), music: $('#paneMusic'), sounds: $('#paneSounds') };
+  const panes = { people: $('#panePeople'), chat: $('#paneChat'), music: $('#paneMusic'), sounds: $('#paneSounds'), bolao: $('#paneBolao') };
   for (const [name, pane] of Object.entries(panes)) if (pane) pane.hidden = name !== tab;
   const ink = $('#tabInk');
   const idx = Object.keys(panes).indexOf(tab);
   animate(ink, { x: idx * ink.offsetWidth }, { type: 'spring', stiffness: 500, damping: 38 });
   popIn(panes[tab], { duration: 0.18 });
   if (tab === 'sounds') renderSounds();
+  if (tab === 'bolao') bolao?.render();
   if (tab === 'chat') {
     S.callUnread = 0;
     renderCallBadge();
@@ -7438,6 +7447,11 @@ $('#btnCopyCode').onclick = async () => {
 };
 $$('[data-close]').forEach((b) => (b.onclick = () => closeDialog(b.closest('dialog'))));
 $('#btnFriends').onclick = () => (VISIT ? window.desk.visit('dms') : dm?.open());
+// bolão do The Game Awards: botão até o começo de janeiro
+bolao = initBolao({ $, el, icon, avatar, all, put, me, toast, askConfirm: (...a) => window.askConfirm(...a), showTab: () => selectTab('bolao') });
+for (const b of [$('#btnBolao'), $('#tbBolao'), $('.tab[data-tab="bolao"]')]) if (b) b.hidden = !bolao.active();
+for (const b of [$('#btnBolao'), $('#tbBolao')]) if (b) b.onclick = () => selectTab('bolao');
+setTimeout(() => R && bolao.active() && bolao.callToVote(), 2500);
 
 function colorPicker(box, current, onPick) {
   box.replaceChildren();
@@ -8575,6 +8589,25 @@ if (window.desk?.appInfo) {
   $$('[data-desk]').forEach((e) => (e.hidden = false));
   window.desk.onUpdateReady((v) => showUpdate(v));
   window.desk.onUpdateAvailable?.((v) => showAvailable(v));
+  // ao abrir o app com versão nova: atualização obrigatória (baixa e reinicia sozinho)
+  window.desk.onUpdateForced?.((v) => {
+    if (VISIT || isMobile) return;
+    document.querySelectorAll('.upd-dlg').forEach((d) => d.remove());
+    updState = 'downloading';
+    $('#tbUpdateText').textContent = 'Baixando…';
+    const dlg = document.createElement('dialog');
+    dlg.className = 'upd-dlg upd-forced';
+    const bar = el('p', 'muted', 'Baixando…');
+    dlg.append(el('h2', '', `Atualizando o janja para a ${v}`), el('p', 'muted', 'Tem versão nova. O app baixa e reinicia sozinho em alguns segundos.'), bar);
+    dlg.addEventListener('cancel', (e) => e.preventDefault());
+    document.body.append(dlg);
+    dlg.showModal();
+    window.desk.onUpdateProgress((pct) => (bar.textContent = `Baixando… ${pct}%`));
+    window.desk.onUpdateError?.((msg) => {
+      bar.textContent = 'Não consegui baixar: ' + msg;
+      setTimeout(() => dlg.remove(), 4000);
+    });
+  });
   window.desk.onUpdateProgress((pct) => {
     setUpdStatus(`Baixando atualização… ${pct}%`);
     if (updState === 'downloading') $('#tbUpdateText').textContent = `Baixando… ${pct}%`;

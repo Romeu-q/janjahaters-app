@@ -397,7 +397,20 @@ function setupAutoUpdate() {
     console.warn('atualização:', err?.message);
     sendAll('update-error', String(err?.message || err));
   });
-  setTimeout(() => checkForUpdates().catch(() => {}), 4000);
+  // ao abrir o app: versão nova é obrigatória. Baixa sozinho e, terminando, o app reinicia já atualizado
+  // (o renderer instala ao receber "update-ready"). Durante o uso, a cada 15 min, só avisa.
+  setTimeout(
+    () =>
+      checkForUpdates()
+        .then((r) => {
+          if (r.status !== 'available') return;
+          sendAll('update-forced', r.version);
+          downloading ||= updater.downloadUpdate().finally(() => (downloading = null));
+          return downloading;
+        })
+        .catch(() => {}),
+    4000,
+  );
   setInterval(() => checkForUpdates().catch(() => {}), 15 * 60e3); // procura versão nova a cada 15 min (só avisa, não baixa)
 }
 // resposta: { status: 'dev' | 'latest' | 'downloading' | 'ready', version }

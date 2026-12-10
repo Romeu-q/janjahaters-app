@@ -35,6 +35,7 @@ contextBridge.exposeInMainWorld('desk', {
   checkUpdate: () => ipcRenderer.invoke('check-update'),
   onUpdateProgress: (fn) => ipcRenderer.on('update-progress', (e, pct) => fn(pct)),
   onUpdateAvailable: (fn) => ipcRenderer.on('update-available', (e, v) => fn(v)),
+  onUpdateForced: (fn) => ipcRenderer.on('update-forced', (e, v) => fn(v)),
   onUpdateError: (fn) => ipcRenderer.on('update-error', (e, msg) => fn(msg)),
   setPrefs: (p) => ipcRenderer.invoke('set-prefs', p),
   onHotkey: (fn) => ipcRenderer.on('hotkey', (e, action) => fn(action)),
