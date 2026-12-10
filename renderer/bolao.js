@@ -2,8 +2,8 @@
 // Tudo vai pelos registros do grupo (tipo "bol"):
 //   voto      bol:v:<uid>:<categoria>  { t:'v', cat, pick, uid, name, color }   só o próprio dono muda (assinado)
 //   vencedor  bol:w:<categoria>        { t:'w', cat, pick, name }                qualquer um do grupo marca na hora
-// Os votos travam às 22:00 de Brasília (TGA.lock). Um voto só vale se foi feito antes da trava e antes do
-// vencedor ser marcado (versão do registro menor que as duas). Jogo do Ano vale 3 pontos; o resto, 1.
+// Sem trava por horário (quem chega atrasado ainda vota): cada categoria trava quando marcam o vencedor, e
+// um voto só vale se foi feito antes disso (versão do registro menor que a do vencedor). Jogo do Ano vale 3 pontos; o resto, 1.
 import { TGA } from './tga2026.js';
 import { imgOf } from './tga2026-img.js';
 
@@ -70,9 +70,8 @@ export function initBolao({ $, el, icon, avatar, all, put, me, toast, askConfirm
   }
   function timeLeft() {
     const ms = TGA.lock - Date.now();
-    if (ms <= 0) return 'Votos travados (22h). Agora é marcar os vencedores!';
-    const m = Math.ceil(ms / 60e3);
-    return `Votos travam às 22h de Brasília · faltam ${m >= 60 ? `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}` : `${m} min`}`;
+    if (ms <= 0) return 'Bolão encerrado';
+    return 'Cada categoria trava quando marcam o vencedor';
   }
 
   // ---------- aba
@@ -97,7 +96,7 @@ export function initBolao({ $, el, icon, avatar, all, put, me, toast, askConfirm
     $('#bolInfo').textContent = `${st.wins.size}/${TGA.cats.length} anunciadas · você votou em ${mine.size}/${TGA.cats.length}`;
     for (const b of pane.querySelectorAll('.bol-mode button')) b.classList.toggle('on', b.dataset.mode === mode);
     $('#bolHint').textContent =
-      mode === 'mark' ? 'Toque em quem ganhou assim que anunciarem. Marcou errado? Toque de novo para desmarcar.' : locked() ? 'Os votos travaram às 22h. Use "Marcar vencedor" quando anunciarem.' : 'Um por categoria. Jogo do Ano vale 3 pontos; o resto, 1.';
+      mode === 'mark' ? 'Toque em quem ganhou assim que anunciarem. Marcou errado? Toque de novo para desmarcar.' : 'Um por categoria. Jogo do Ano vale 3 pontos; o resto, 1. Vale até marcarem o vencedor.';
 
     const list = $('#bolList');
     const keep = list.scrollTop;
@@ -147,7 +146,7 @@ export function initBolao({ $, el, icon, avatar, all, put, me, toast, askConfirm
   }
 
   function vote(cat, pick, w, cur) {
-    if (locked()) return toast('Os votos travaram às 22h. Agora só dá para marcar os vencedores.');
+    if (locked()) return toast('O bolão já encerrou');
     if (w) return toast(`${cat.name} já foi anunciada: o voto travou`);
     if (cur && cur.pick === pick) return put({ ...cur, del: true }); // tocar de novo tira o voto
     put({ k: 'bol', id: vid(cat.id), ev: EV, t: 'v', cat: cat.id, pick, uid: me.id, name: me.name, color: me.color });
@@ -187,7 +186,7 @@ export function initBolao({ $, el, icon, avatar, all, put, me, toast, askConfirm
     if (locked() || Date.now() > TGA.until) return;
     if (myVotes().size >= TGA.cats.length) return;
     const dlg = $('#bolCall');
-    $('#bolCallSub').textContent = `Bolão do grupo com as ${TGA.cats.length} categorias. ${timeLeft()}.`;
+    $('#bolCallSub').textContent = `Bolão do grupo com as ${TGA.cats.length} categorias. Cada uma trava quando anunciarem o vencedor.`;
     dlg.querySelector('[data-go]').onclick = () => {
       dlg.close();
       showTab();
