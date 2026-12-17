@@ -4961,7 +4961,8 @@ function chatBoxes() {
     { box: $('#callMessages'), ch: callChatCh() },
   ].filter((b) => b.ch);
 }
-const MSG_PAGE = 250;
+// abrir um canal desenha só as últimas mensagens (250 de uma vez travava o clique); as antigas vêm ao rolar
+const MSG_PAGE = 60;
 const msgShown = {}; // canal -> quantas mensagens mostrar
 function renderChat(box, ch, keepScroll) {
   const fromBottom = box.scrollHeight - box.scrollTop;
@@ -4973,7 +4974,9 @@ function renderChat(box, ch, keepScroll) {
     list = list.filter((m) => plainText(m.text + ' ' + m.name).includes(q));
   }
   const frag = document.createDocumentFragment();
-  const lim = msgShown[ch] || MSG_PAGE;
+  let lim = msgShown[ch] || MSG_PAGE;
+  // mensagens novas não lidas: mostra todas elas (e um pouco antes), para o "Novas mensagens" aparecer
+  if (!msgShown[ch] && box.id === 'messages' && S.divider?.ch === ch) lim = Math.min(1000, Math.max(lim, list.filter((m) => m.ts > S.divider.at).length + 10));
   const older = searching ? 0 : Math.max(0, list.length - lim);
   if (older) {
     list = list.slice(-lim);
@@ -4981,7 +4984,7 @@ function renderChat(box, ch, keepScroll) {
     more.type = 'button';
     more.append(icon('arrow-down-to-line', 'sm flip-v'), document.createTextNode(`Carregar mensagens mais antigas (${older.toLocaleString('pt-BR')})`));
     more.onclick = () => {
-      msgShown[ch] = lim + 500;
+      msgShown[ch] = lim + 200;
       renderChat(box, ch, true);
     };
     frag.append(more);
@@ -5006,6 +5009,20 @@ function renderChat(box, ch, keepScroll) {
   const divEl = !keepScroll && box.querySelector(':scope > .new-divider');
   if (divEl) box.scrollTop = Math.max(0, divEl.offsetTop - 80);
   else box.scrollTop = keepScroll ? box.scrollHeight - fromBottom : box.scrollHeight;
+}
+// chegou perto do topo: carrega mais antigas sozinho, sem pular a posição
+for (const box of [$('#messages'), $('#callMessages')]) {
+  let busy = false;
+  box?.addEventListener('scroll', () => {
+    if (busy || box.scrollTop > 300) return;
+    const more = box.querySelector(':scope > .load-older');
+    if (!more) return;
+    busy = true;
+    requestAnimationFrame(() => {
+      more.click();
+      busy = false;
+    });
+  }, { passive: true });
 }
 function renderMessages(keepScroll) {
   if (textChatCh()) renderChat($('#messages'), S.view, keepScroll);
@@ -5812,14 +5829,15 @@ function flagsEl(voice, key) {
   const f = el('span', 'flags');
   if (voice?.streaming) {
     const badge = el('span', 'live', 'AO VIVO');
-    // na barra lateral, clicar no "AO VIVO" de quem está na mesma call começa a assistir
-    if (key && key !== 'me' && C.ch && voice.ch === C.ch && !C.watching.has(key)) {
-      badge.title = 'Assistir';
+    // clicar no "AO VIVO" só abre o cartão da live: assistir é sempre no botão "Assistir stream"
+    // (antes entrava direto, e quem clicava no nome para ver o perfil caía na live sem querer)
+    const peer = key && key !== 'me' && C.ch && voice.ch === C.ch && !C.watching.has(key) ? peers.get(key) : null;
+    if (peer?.user) {
+      badge.title = 'Ver a live';
       badge.style.cursor = 'pointer';
       badge.onclick = (e) => {
         e.stopPropagation();
-        if (S.view !== C.ch) openView(C.ch);
-        watchStream(key);
+        openLivePopup(peer.user, peer, anchorOf(badge));
       };
     }
     f.append(badge);
@@ -6700,6 +6718,7 @@ function openView(id) {
   const changed = S.view !== c.id;
   if (changed) {
     S.divider = S.unread.has(c.id) ? { ch: c.id, at: readAt[c.id] || 0 } : null;
+    delete msgShown[c.id]; // volta a abrir leve, mesmo que antes tenha carregado o histórico
     if (S.filter) {
       S.filter = '';
       $('#chatSearchInput').value = '';
