@@ -1455,7 +1455,7 @@ function connectRoom() {
     typingOf.set(p.user.id, { name: p.user.name, ch: d.ch, until: Date.now() + 4000 });
     renderTyping();
   };
-  room.onPeerStream = (stream, pid, meta) => !lk.has(pid) && onPeerStream(stream, pid, meta); // no servidor: vem por lá
+  room.onPeerStream = () => {}; // voz, câmera e live vêm só pelo servidor (LiveKit); nada de mídia P2P
 }
 
 function reconnectRoom(silent = false) {
@@ -1910,7 +1910,7 @@ function syncMedia() {
     // a tela só vai para quem clicou em "Assistir"
     // a câmera vai para todo mundo da call (como no Discord); a tela só para quem clicou em Assistir
     const viaSfu = SFU.pub?.ready && SFU.pub.stream === C.screen && p.voice?.sfuOk;
-    const out = both && !lk.has(p.pid) ? { mic: chCan(me.id, C.ch, P.Speak) ? C.mic : null, cam: C.cam, screen: p.voice.watch?.includes(selfId) && !viaSfu ? C.screen : null } : {};
+    const out = false && both && !lk.has(p.pid) ? { mic: chCan(me.id, C.ch, P.Speak) ? C.mic : null, cam: C.cam, screen: p.voice.watch?.includes(selfId) && !viaSfu ? C.screen : null } : {};
     if (!C.sent.has(p.pid)) C.sent.set(p.pid, new Map());
     const sent = C.sent.get(p.pid);
     for (const kind of ['mic', 'cam', 'screen']) {
@@ -2067,7 +2067,7 @@ function sfuSync() {
   if (!SFU_URL) return;
   // publicar: usa o SFU quando 2+ amigos assistem (codifica e sobe 1 cópia só em vez de N cópias),
   // quando alguém assistindo está via TURN ou quando a rota escolhida é o servidor Cloudflare.
-  const sfuWatchers = [...peers.values()].filter((p) => p.voice?.ch === C.ch && p.voice?.watch?.includes(selfId) && p.voice?.sfuOk && !lk.has(p.pid));
+  const sfuWatchers = [...peers.values()].filter((p) => p.voice?.ch === C.ch && p.voice?.watch?.includes(selfId) && p.voice?.sfuOk && false);
   const needSfu = sfuWatchers.length >= 2 || (sfuWatchers.length === 1 && (settings.netMode === 'cloudflare' || relayed(sfuWatchers[0].pid)));
   const want = C.ch && C.screen && needSfu && SFU.failedFor !== C.screen ? C.screen : null;
   if (SFU.pubFor !== want) {
