@@ -31,6 +31,8 @@ body.style-ro {
   -webkit-font-smoothing: auto;
   cursor: url("cursors/arrow0.png") 0 0, auto; /* seta parada; o app troca os quadros arrow0..5 em loop */
 }
+/* o Chromium põe a seta do Windows em label e nos inputs sem texto: herdam a seta animada (ou a mãozinha do pai) */
+body.style-ro :is(label, input[type=checkbox], input[type=radio], input[type=range], input[type=color], input[type=file], option) { cursor: inherit; }
 body.style-ro :is(button, a, [role=button], .ch, .srv, .tab, label.check, summary, select) { cursor: url("cursors/point0.png") 1 2, pointer; }
 body.style-ro :is(button, a, [role=button], .ch, .srv, .tab, label.check, summary, select):active { cursor: url("cursors/point1.png") 1 2, pointer; }
 /* onde o app pedia a seta do sistema, usa a seta animada do body */
