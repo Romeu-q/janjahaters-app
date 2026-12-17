@@ -6,7 +6,7 @@ export const TGA = {
   title: 'The Game Awards 2026',
   show: Date.UTC(2026, 11, 11, 0, 30), // 10/12, 21h30 em Brasília (19h30 em Los Angeles)
   lock: Date.UTC(2027, 0, 10), // sem trava por horário: cada categoria trava quando marcam o vencedor
-  until: Date.UTC(2027, 0, 10), // a aba some depois disso
+  until: Date.UTC(2026, 11, 12), // bolão encerrado: aba, botões e chamada somem
   cats: [
     ['goty', 'Jogo do Ano', 3, ['007 First Light – IO Interactive', 'Control Resonant – Remedy Entertainment', 'Grand Theft Auto VI – Rockstar Games', 'The Legend of Zelda: Ocarina of Time – Nintendo', 'Phantom Blade Zero – S-Game', 'Resident Evil Requiem – Capcom']],
     ['direction', 'Melhor Direção de Jogo', 1, ['Control Resonant – Remedy Entertainment', 'Grand Theft Auto VI – Rockstar Games', 'Pragmata – Capcom', 'Phantom Blade Zero – S-Game', 'Resident Evil Requiem – Capcom']],

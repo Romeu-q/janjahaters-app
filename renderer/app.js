@@ -1,4 +1,5 @@
 import { joinRoom, selfId } from 'trystero';
+import { initLiveKit } from './lk.js';
 import { TURN, SFU_URL as SFU_URL_BUILD } from './turn.gen.js';
 import { animate, stagger } from 'motion';
 import { buildMicChain } from './mic-chain.js';
@@ -1328,7 +1329,13 @@ class JanjaPeerConnection extends NativeRTCPeerConnection {
     return super.close();
   }
 }
-window.RTCPeerConnection = JanjaPeerConnection;
+// o servidor de voz (LiveKit) usa a conexão pura: a proteção acima é para as conexões P2P
+function AnyPeerConnection(cfg, ...rest) {
+  return cfg?.janjaRaw ? new NativeRTCPeerConnection(cfg, ...rest) : new JanjaPeerConnection(cfg, ...rest);
+}
+AnyPeerConnection.prototype = NativeRTCPeerConnection.prototype;
+Object.setPrototypeOf(AnyPeerConnection, NativeRTCPeerConnection);
+window.RTCPeerConnection = AnyPeerConnection;
 
 async function refreshTurn() {
   const hadTurn = turnServers.length > 0;
@@ -1442,7 +1449,7 @@ function connectRoom() {
     typingOf.set(p.user.id, { name: p.user.name, ch: d.ch, until: Date.now() + 4000 });
     renderTyping();
   };
-  room.onPeerStream = onPeerStream;
+  room.onPeerStream = (stream, pid, meta) => !lk.has(pid) && onPeerStream(stream, pid, meta); // no servidor: vem por lá
 }
 
 function reconnectRoom(silent = false) {
@@ -1574,6 +1581,7 @@ function watchStream(pid) {
   C.focus = pid;
   sendHi();
   sfuSync(); // stream no servidor: já começa a puxar
+  lk.sync();
   renderStage();
   renderSidebar();
 }
@@ -1586,6 +1594,7 @@ function unwatchStream(pid) {
   }
   sendHi();
   sfuSync();
+  lk.sync();
   renderStage();
   renderSidebar();
 }
@@ -1895,7 +1904,7 @@ function syncMedia() {
     // a tela só vai para quem clicou em "Assistir"
     // a câmera vai para todo mundo da call (como no Discord); a tela só para quem clicou em Assistir
     const viaSfu = SFU.pub?.ready && SFU.pub.stream === C.screen && p.voice?.sfuOk;
-    const out = both ? { mic: chCan(me.id, C.ch, P.Speak) ? C.mic : null, cam: C.cam, screen: p.voice.watch?.includes(selfId) && !viaSfu ? C.screen : null } : {};
+    const out = both && !lk.has(p.pid) ? { mic: chCan(me.id, C.ch, P.Speak) ? C.mic : null, cam: C.cam, screen: p.voice.watch?.includes(selfId) && !viaSfu ? C.screen : null } : {};
     if (!C.sent.has(p.pid)) C.sent.set(p.pid, new Map());
     const sent = C.sent.get(p.pid);
     for (const kind of ['mic', 'cam', 'screen']) {
@@ -1919,6 +1928,7 @@ function syncMedia() {
   setTimeout(tuneSenders, 1500);
   setTimeout(tuneSenders, 5000);
   sfuSync();
+  lk.sync();
 }
 
 // ----- streams pelo SFU da Cloudflare (Realtime) -----
@@ -2051,7 +2061,7 @@ function sfuSync() {
   if (!SFU_URL) return;
   // publicar: usa o SFU quando 2+ amigos assistem (codifica e sobe 1 cópia só em vez de N cópias),
   // quando alguém assistindo está via TURN ou quando a rota escolhida é o servidor Cloudflare.
-  const sfuWatchers = [...peers.values()].filter((p) => p.voice?.ch === C.ch && p.voice?.watch?.includes(selfId) && p.voice?.sfuOk);
+  const sfuWatchers = [...peers.values()].filter((p) => p.voice?.ch === C.ch && p.voice?.watch?.includes(selfId) && p.voice?.sfuOk && !lk.has(p.pid));
   const needSfu = sfuWatchers.length >= 2 || (sfuWatchers.length === 1 && (settings.netMode === 'cloudflare' || relayed(sfuWatchers[0].pid)));
   const want = C.ch && C.screen && needSfu && SFU.failedFor !== C.screen ? C.screen : null;
   if (SFU.pubFor !== want) {
@@ -2204,7 +2214,7 @@ function paintNet() {
 }
 
 function activeScreenViewers() {
-  let n = SFU.pub?.ready && SFU.pub.stream === C.screen ? 1 : 0;
+  let n = (SFU.pub?.ready && SFU.pub.stream === C.screen ? 1 : 0) + (lk.publishing('screen') ? 1 : 0);
   for (const [, sent] of C.sent) if (sent.has('screen')) n++;
   return Math.max(1, n);
 }
@@ -2251,6 +2261,7 @@ function tuneSenders() {
   for (const pc of [...peerConnections().map((x) => x[1]), ...(SFU.pub ? [SFU.pub.pc] : [])]) {
     for (const sender of pc.getSenders?.() || []) tuneSender(sender, viewers);
   }
+  for (const sender of lk.senders()) tuneSender(sender, viewers);
 }
 
 // Codec escolhido: a stream de tela entra na conexão com ele em primeiro lugar na negociação
@@ -2338,6 +2349,24 @@ RTCPeerConnection.prototype.setRemoteDescription = function (desc) {
   return nativeSetRemote.call(this, desc);
 };
 
+const lk = initLiveKit({
+  selfId,
+  myName: () => me?.name || '',
+  roomKey: async (ch) => 'j' + (await sha256(`janja-voz:${R.hash}:${R.key}:${ch}`)).slice(0, 40),
+  current: () => ({ ch: C.ch, mic: C.mic, cam: C.cam, screen: C.screen, watching: C.watching, canSpeak: !!C.ch && chCan(me.id, C.ch, P.Speak), codec: streamCodec() }),
+  onStream: (stream, pid, meta) => C.ch && onPeerStream(stream, pid, meta),
+  onGone: (pid, kind) => {
+    const p = peers.get(pid);
+    if (!p?.media[kind]) return;
+    delete p.media[kind];
+    detachAudio(p, kind);
+    if (kind === 'mic') C.meters.delete(pid);
+    renderStage();
+  },
+  tune: (sender) => sender && tuneSender(sender),
+  changed: () => syncMedia(),
+});
+window.__lk = lk;
 function onPeerStream(stream, pid, meta) {
   const p = ensurePeer(pid);
   const kind = meta?.kind === 'screen' || meta?.kind === 'cam' ? meta.kind : 'mic';
