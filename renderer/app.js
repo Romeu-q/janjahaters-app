@@ -2158,6 +2158,14 @@ function netTitle(n) {
   return `Ping ${n.ping ?? '?'} ms · ${n.relay ? 'Servidor Cloudflare (Relay)' : 'Conexão direta (P2P)'}`;
 }
 function paintPing(e) {
+  // quem está na call pelo servidor: a voz não vai mais direto, então mostra o ping até o servidor
+  if (C.ch && lk.has(e.dataset.ping)) {
+    const r = lk.rtt();
+    e.textContent = r != null ? r + ' ms' : '…';
+    e.className = 'ping ' + pingClass(r);
+    e.title = `Voz pelo servidor janja (São Paulo) · seu ping até ele: ${r ?? '?'} ms`;
+    return;
+  }
   const n = net.get(e.dataset.ping);
   e.textContent = netDown(n) ? 'caiu' : n?.ping != null ? n.ping + ' ms' : '…';
   e.className = 'ping ' + (netDown(n) ? 'bad' : pingClass(n?.ping)) + (n?.relay ? ' relay' : '');

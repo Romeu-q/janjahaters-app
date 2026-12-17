@@ -187,6 +187,7 @@ export function initLiveKit(deps) {
     has: (pid) => up() && !!S.room.remoteParticipants.get(pid),
     publishing: (k) => up() && S.pubs.has(k),
     senders: () => [...S.pubs.values()].map((p) => p.track.sender).filter(Boolean),
+    rtt: () => { const r = S.room?.engine?.client?.rtt; return S.room?.state === 'connected' && r > 0 ? r : null; },
     stats: () => (S.room ? { state: S.room.state, peers: S.room.remoteParticipants.size } : null),
   };
 }
