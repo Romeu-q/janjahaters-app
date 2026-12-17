@@ -298,3 +298,69 @@ body.style-ro #voiceBar .vb-info::after { content: ""; display: block; height: 5
 body.style-ro #viewHead > svg.lucide, body.style-ro #viewHead #viewIcon svg.lucide { color: #fff; }
 body.style-ro .pc-rpg { color: #8a5d00; background: #fff6da; border-color: #e2c072; }
 body.style-ro .rpg-mini-line { color: #8a5d00; }
+
+/* =====================================================================================================
+   Faixas de título como as janelas do cliente (ex.: "Informações básicas"): degradê lavanda-claro,
+   texto escuro, bolinha azul à esquerda e borda de baixo azul. Substitui as faixas azuis fortes.
+   ===================================================================================================== */
+body.style-ro {
+  --ro-title: linear-gradient(#dfe6fa 0%, #c3cfef 28%, #a1b5e3 50%, #b4c9f2 72%, #cfe1f8 100%);
+  --ro-title-line: #758cb4;
+  --ro-title-ink: #141a2c;
+}
+body.style-ro :is(.group-card:not(.has-banner), #viewHead, #right .tabs, dialog h2, .card h2, .st-page h2, .ctx-head) {
+  background: var(--ro-title);
+  color: var(--ro-title-ink);
+  border-bottom: 1px solid var(--ro-title-line);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .8);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, .6);
+}
+body.style-ro .group-card:not(.has-banner) :is(.group-name, .group-sub) { color: var(--ro-title-ink); text-shadow: 0 1px 0 rgba(255, 255, 255, .6); }
+body.style-ro .group-card.has-banner :is(.group-name, .group-sub) { color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); }
+body.style-ro :is(#viewTitle) { color: var(--ro-title-ink); font-weight: 700; text-shadow: 0 1px 0 rgba(255, 255, 255, .6); }
+body.style-ro :is(#viewSub, .view-topic) { color: #34405c; }
+body.style-ro #viewHead #viewIcon, body.style-ro #viewHead > svg.lucide, body.style-ro #viewHead #viewIcon svg.lucide { color: #2c4f93; }
+/* a bolinha azul do canto esquerdo da faixa */
+body.style-ro :is(dialog h2, .card h2, .st-page h2, .ctx-head)::before {
+  content: ""; display: inline-block; width: 9px; height: 9px; margin: 0 6px -1px 0; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffffff, #7fa2dc 45%, #2f5aa6); border: 1px solid #1f3f7a;
+}
+/* ícones nas faixas voltam a ser os slots ovais normais (a faixa agora é clara) */
+body.style-ro :is(#viewHead, .group-card:not(.has-banner)) .icon-btn:not(.sm) { background: linear-gradient(#f4f8ff, #d3e1f6); border-color: #8ea6cf; color: #2c4f93; }
+body.style-ro :is(#viewHead, .group-card:not(.has-banner)) .icon-btn:not(.sm):hover { background: linear-gradient(#fffaf0, #f6e3a6); border-color: #b48a2a; color: #3d2a05; }
+
+/* =====================================================================================================
+   Barra de voz como a janela de informações básicas: faixa de título com o estado e o ping,
+   corpo branco com o canal e os botões, a barra verde de HP e a faixinha de baixo com a setinha.
+   ===================================================================================================== */
+html:not(.mobile) body.style-ro #voiceBar {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; column-gap: 4px;
+  margin: 0 8px 6px; padding: 0; overflow: hidden;
+  background: #fff; border: 1px solid #8fa6cf; border-radius: 4px; color: #3a3f4a;
+}
+html:not(.mobile) body.style-ro #voiceBar .vb-info { display: contents; }
+html:not(.mobile) body.style-ro #voiceBar .vb-status {
+  grid-column: 1 / -1; grid-row: 1; display: flex; align-items: center; gap: 6px; padding: 2px 8px; min-height: 20px;
+  background: var(--ro-title); border-bottom: 1px solid var(--ro-title-line); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .8);
+  color: var(--ro-title-ink); font-size: 12px; font-weight: 700; text-shadow: 0 1px 0 rgba(255, 255, 255, .6);
+}
+html:not(.mobile) body.style-ro #voiceBar .vb-status svg.lucide { color: #2f5aa6; }
+html:not(.mobile) body.style-ro #voiceBar .ping { margin-left: auto; color: #34405c; font-weight: 400; background: none; border: 0; padding: 0; }
+html:not(.mobile) body.style-ro #voiceBar .vb-channel { grid-column: 1; grid-row: 2; padding: 6px 8px 2px; color: #3a3f4a; font-size: 12px; }
+html:not(.mobile) body.style-ro #voiceBar > .icon-btn { grid-row: 2; margin-top: 4px; }
+html:not(.mobile) body.style-ro #voiceBar > .icon-btn:last-of-type { margin-right: 6px; }
+html:not(.mobile) body.style-ro #voiceBar .vb-info::after {
+  content: ""; grid-column: 1 / -1; grid-row: 3; height: 5px; margin: 6px 8px 6px; border-radius: 3px;
+  background: linear-gradient(#7fd086, #3fae49 55%, #2f9a3a); border: 1px solid #2a6f31;
+}
+html:not(.mobile) body.style-ro #voiceBar::after {
+  content: ""; grid-column: 1 / -1; grid-row: 4; height: 10px; border-top: 1px solid #d5dbe6;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5'%3E%3Cpath d='M4 0 8 5H0z' fill='%231f3f7a'/%3E%3C/svg%3E") center / 8px 5px no-repeat,
+    linear-gradient(#f2fbfe, #e1edfc);
+}
+html:not(.mobile) body.style-ro #voiceBar[data-quality='ok'] .vb-info::after { background: linear-gradient(#f5dc7a, #e2b340 55%, #c99a24); border-color: #8a6a12; }
+html:not(.mobile) body.style-ro #voiceBar[data-quality='bad'] .vb-info::after { background: linear-gradient(#f39a9a, #e05252 55%, #c63a3a); border-color: #8a2222; }
+/* canal e tempo de call na mesma linha, como "Nv. 1 / Aprendiz / Exp. 0 %" */
+html:not(.mobile) body.style-ro #voiceBar .vb-channel { display: flex; align-items: center; gap: 4px; min-width: 0; }
+html:not(.mobile) body.style-ro #voiceBar .vb-timer { grid-column: 1; grid-row: 2; justify-self: end; align-self: center; margin: 4px 4px 0 0; padding: 0; color: #3a3f4a; font-size: 12px; font-variant-numeric: tabular-nums; background: none; }
