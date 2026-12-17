@@ -2412,7 +2412,10 @@ function applyVolumes() {
       const uid = p.user?.id;
       const base = kind === 'screen' ? settings.streamVolumes[uid] ?? 1 : settings.volumes[uid] ?? 1;
       const silenced = settings.localMute[uid] || (kind === 'screen' && settings.streamMute[uid]);
-      const v = silenced ? 0 : clamp(base, 0, plug('volumeBoost') ? 3 : 2);
+      const b = silenced ? 0 : clamp(base, 0, plug('volumeBoost') ? 3 : 2);
+      // até 100% a barra é em decibéis, igual à da música: cada 10 a menos = -5 dB (60% = um décimo).
+      // Linear (60% = 0.6) quase não se ouvia diferença. Acima de 100% segue o amplificador linear.
+      const v = b <= 0 ? 0 : b >= 1 ? b : Math.pow(10, ((b - 1) * 50) / 20);
       const off = C.deafened || !C.ch;
       // acima de 100% o som passa por um amplificador (Web Audio) e o <audio> fica mudo
       if (v > 1 && a.srcObject) {
