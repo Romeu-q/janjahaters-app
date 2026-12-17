@@ -453,7 +453,7 @@ if ((settings.nsVersion || 0) < 5 || settings.noise === 'janja') {
   store.set('settings', settings);
 }
 // aparência (só deste PC) e plugins ligados
-const LOOK_DEFAULTS = { style: 'linear', theme: 'linear', accent: '', bg: '', dim: 50, blur: 0, glass: 25, font: 100, family: '', radius: '', compact: false, noAnim: false, noFx: false, css: '', themes: [], room: !isMobile, mascot: false, mFrames: 0, mFps: 8, mSize: 100, mPos: 'right', mKey: true, mSplit: true, mBuiltin: true };
+const LOOK_DEFAULTS = { style: isMobile ? 'linear' : 'ro', theme: isMobile ? 'linear' : 'ro', accent: '', bg: '', dim: 50, blur: 0, glass: 25, font: 100, family: '', radius: '', compact: false, noAnim: false, noFx: false, css: '', themes: [], room: !isMobile, mascot: false, mFrames: 0, mFps: 8, mSize: 100, mPos: 'right', mKey: true, mSplit: true, mBuiltin: true };
 settings.look = { ...LOOK_DEFAULTS, ...settings.look };
 // 3.0: o visual "Nítido" vira o padrão. Quem estava no padrão antigo (Bolha + tema Janja) passa uma vez;
 // quem escolheu outro estilo ou tema continua com o seu.
@@ -7822,8 +7822,8 @@ $('#lkScale').onchange = () =>
 $('#lkStyle').onchange = () => {
   const was = look.style;
   look.style = $('#lkStyle').value;
-  if (look.style === 'ro' && was !== 'ro') look.theme = 'ro'; // o Aventura vem com o tema dele (dá para trocar depois)
-  else if (was === 'ro' && look.style !== 'ro' && look.theme === 'ro') look.theme = 'linear';
+  if (look.style === 'ro' && was !== 'ro') look.theme = look.roMode === 'dark' ? 'roDark' : 'ro'; // o Aventura vem com o tema dele
+  else if (was === 'ro' && look.style !== 'ro' && (look.theme === 'ro' || look.theme === 'roDark')) look.theme = 'linear';
   saveSettings();
   fillLookForm();
   applyLook();
@@ -7837,6 +7837,7 @@ const THEMES = {
   oceano: { name: 'Oceano', accent: '#3aa8f0', bg: '#0c141c', panel: '#111c26', panel2: '#162330', panel3: '#1e2e3e', line: '#1b2a38', text: '#e2ecf5', muted: '#8aa0b4', faint: '#566a7c', input: '#0a1118', code: '#081016' },
   floresta: { name: 'Floresta', accent: '#4fd18b', bg: '#0f1712', panel: '#141f18', panel2: '#1a271f', panel3: '#223328', line: '#1f2d24', text: '#e3efe7', muted: '#8fa597', faint: '#5a6e61', input: '#0c140f', code: '#0a110d' },
   sakura: { name: 'Sakura', accent: '#ff6fb5', bg: '#1a1216', panel: '#22171d', panel2: '#2b1d25', panel3: '#382530', line: '#33222c', text: '#f5e6ee', muted: '#b096a4', faint: '#7a6170', input: '#160f13', code: '#130d11' },
+  roDark: { name: 'Aventura noturno', accent: '#6f9be6', bg: '#0e1628', panel: '#182033', panel2: '#1f2940', panel3: '#28344f', line: '#34425f', text: '#e3e9f7', muted: '#a9b5cf', faint: '#7885a3', input: '#111827', code: '#111a2c' },
   ro: { name: 'Aventura', light: true, accent: '#3f6fc4', bg: '#8fb0d8', panel: '#fdfdfe', panel2: '#ffffff', panel3: '#e6ecf6', line: '#b9c6de', text: '#1d2738', muted: '#4a5a74', faint: '#8593aa', input: '#ffffff', code: '#eef3fa' },
   claro: { name: 'Claro', light: true, accent: '#e8640c', bg: '#e3e5e8', panel: '#f2f3f5', panel2: '#ffffff', panel3: '#e3e5e8', line: '#d4d7dc', text: '#1e1f22', muted: '#5c6370', faint: '#8a919c', input: '#ffffff', code: '#e8eaee' },
 };
@@ -7896,6 +7897,8 @@ async function applyLook() {
   b.classList.toggle('style-bolha', look.style === 'bolha');
   b.classList.toggle('style-linear', look.style !== 'bolha' && look.style !== 'classico');
   b.classList.toggle('style-ro', look.style === 'ro');
+  b.classList.toggle('ro-dark', look.style === 'ro' && look.theme === 'roDark');
+  if (look.style === 'ro' && (look.theme === 'ro' || look.theme === 'roDark')) look.roMode = look.theme === 'roDark' ? 'dark' : 'light';
   applyDesktopLayout();
   b.classList.toggle('r-square', look.radius === 'square');
   b.classList.toggle('r-round', look.radius === 'round');
@@ -8841,6 +8844,45 @@ $('#plFromUrl').onclick = () => importPlugin(true);
 
 applyLook();
 for (const p of userPlugins) if (p.on) startUserPlugin(p);
+setTimeout(askLookMode, 600);
+
+// ----- 3.5: o Aventura vira o visual padrão. Na primeira vez (ou ao atualizar), cada um escolhe claro ou escuro;
+// escolheu e salvou uma vez, não pergunta mais. No celular continua o Nítido.
+function askLookMode() {
+  if (isMobile || settings.lookModeChosen) return;
+  if (document.querySelector('dialog[open]:not(#lookModeDlg)')) return void setTimeout(askLookMode, 1500); // espera o convite/primeiro acesso
+  const dlg = el('dialog', 'look-mode');
+  dlg.id = 'lookModeDlg';
+  dlg.innerHTML = `<h2>Escolha o visual do janjahaters</h2>
+    <p class="muted">O app agora tem cara de MMO clássico. Escolha claro ou escuro; dá para trocar depois em Configurações → Aparência.</p>
+    <div class="lm-opts">
+      <button type="button" class="lm-opt" data-mode="light"><span class="lm-prev lm-light"><i></i><b></b><b></b><b></b></span><span class="lm-name">Claro</span><span class="lm-sub muted">janelas brancas e faixas azul-claras</span></button>
+      <button type="button" class="lm-opt" data-mode="dark"><span class="lm-prev lm-dark"><i></i><b></b><b></b><b></b></span><span class="lm-name">Escuro</span><span class="lm-sub muted">azul de noite, para jogar no escuro</span></button>
+    </div>`;
+  document.body.append(dlg);
+  const pick = (mode) => {
+    look.style = 'ro';
+    look.theme = mode === 'dark' ? 'roDark' : 'ro';
+    look.roMode = mode;
+    settings.lookModeChosen = true;
+    saveSettings();
+    applyLook();
+    fillLookForm();
+    dlg.close();
+    setTimeout(() => dlg.remove(), 300);
+  };
+  for (const b of dlg.querySelectorAll('.lm-opt')) {
+    b.onclick = () => pick(b.dataset.mode);
+    b.onmouseenter = () => {
+      // prévia ao vivo: passa o mouse e o app inteiro já mostra o modo
+      look.style = 'ro';
+      look.theme = b.dataset.mode === 'dark' ? 'roDark' : 'ro';
+      applyLook();
+    };
+  }
+  dlg.addEventListener('cancel', (e) => e.preventDefault()); // precisa escolher (Esc não fecha)
+  openDialog(dlg);
+}
 
 // ----- conta Google (opcional): nome e foto, com selo conferido pelos amigos -----
 const ipcError = (err) => String(err?.message || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');

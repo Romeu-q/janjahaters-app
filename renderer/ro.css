@@ -364,3 +364,99 @@ html:not(.mobile) body.style-ro #voiceBar[data-quality='bad'] .vb-info::after { 
 /* canal e tempo de call na mesma linha, como "Nv. 1 / Aprendiz / Exp. 0 %" */
 html:not(.mobile) body.style-ro #voiceBar .vb-channel { display: flex; align-items: center; gap: 4px; min-width: 0; }
 html:not(.mobile) body.style-ro #voiceBar .vb-timer { grid-column: 1; grid-row: 2; justify-self: end; align-self: center; margin: 4px 4px 0 0; padding: 0; color: #3a3f4a; font-size: 12px; font-variant-numeric: tabular-nums; background: none; }
+
+/* =====================================================================================================
+   Aventura noturno (body.ro-dark): o mesmo cliente, de noite. Janelas azul-marinho, faixas de título em
+   azul profundo com texto claro, pílulas e slots escuros, céu noturno atrás. As cores base vêm do tema
+   "roDark"; aqui ficam as que o claro deixou fixas.
+   ===================================================================================================== */
+body.style-ro.ro-dark {
+  --ro-title: linear-gradient(#4b5d8c 0%, #34446d 30%, #26335a 52%, #2f3e68 75%, #3b4c7a 100%);
+  --ro-title-line: #10182c;
+  --ro-title-ink: #eef2fc;
+  --ro-ink: #dbe4f7;
+  --ro-frame: #0d1424;
+  --ro-frame-2: #3b4a6e;
+  --ro-sel: #2e4677;
+  --ro-hover: #233050;
+  --amber: #e2b340;
+  --shadow-overlay: 0 0 0 1px #0d1424, 0 8px 24px rgba(0, 0, 0, .55);
+}
+body.style-ro.ro-dark:not(.has-bg) #app { background: linear-gradient(180deg, #070d1c 0%, #122042 55%, #1b2a24 100%); }
+body.style-ro.ro-dark #titlebar { background: linear-gradient(#26345a, #18223d 55%, #121a30); border-bottom-color: #070b16; }
+body.style-ro.ro-dark :is(.side-main, #center, #right) { background: #182033; border-color: #0d1424; box-shadow: inset 0 0 0 1px #2c3a5c, 0 2px 0 rgba(0, 0, 0, .3), 0 4px 14px rgba(0, 0, 0, .35); }
+body.style-ro.ro-dark #messages { background: #182033; }
+body.style-ro.ro-dark :is(.group-card:not(.has-banner), #viewHead, #right .tabs, dialog h2, .card h2, .st-page h2, .ctx-head, #voiceBar .vb-status) { text-shadow: 0 1px 0 rgba(0, 0, 0, .5); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .15); }
+body.style-ro.ro-dark :is(#viewSub, .view-topic) { color: #b9c5e0; }
+body.style-ro.ro-dark #viewHead #viewIcon, body.style-ro.ro-dark #viewHead > svg.lucide, body.style-ro.ro-dark #viewHead #viewIcon svg.lucide { color: #9fc0f5; }
+
+/* servidores */
+body.style-ro.ro-dark #servers { background: linear-gradient(90deg, #111a30, #18243f); border-color: #0a1122; }
+
+/* canais e pessoas */
+body.style-ro.ro-dark :is(.ch-head, .cat-head, .role-head) { color: #9fb3dc; }
+body.style-ro.ro-dark .ch { color: #c3cde3; }
+body.style-ro.ro-dark .ch:hover { background: var(--ro-hover); color: #eef2fc; }
+body.style-ro.ro-dark .ch.active { background: var(--ro-sel); border-color: #4d6aa6; color: #ffffff; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12); }
+body.style-ro.ro-dark .ch.unread { color: #ffffff; }
+body.style-ro.ro-dark .people li:hover { background: var(--ro-hover); }
+body.style-ro.ro-dark .me-card { background: linear-gradient(#1f2940, #182033); border-top-color: #34425f; }
+body.style-ro.ro-dark #meName { color: #eef2fc; }
+body.style-ro.ro-dark .me-sub { color: #a9b5cf; }
+
+/* mensagens */
+body.style-ro.ro-dark .msg:hover { background: #1d2740; }
+body.style-ro.ro-dark .msg .text { color: #e3e9f7; }
+body.style-ro.ro-dark .msg time { color: #8f9bb8; }
+body.style-ro.ro-dark .msg.mention { background: #3a3218; }
+body.style-ro.ro-dark :is(.msg .text code, .msg .text pre) { background: #111a2c; border-color: #34425f; color: #cfe0ff; }
+body.style-ro.ro-dark .reactions .rx { background: #1f2940; border-color: #3b4a6e; }
+body.style-ro.ro-dark .reactions .rx.mine { background: #2e4677; border-color: #6f9be6; }
+body.style-ro.ro-dark #composer .composer-row { background: #111827; border-color: #3b4a6e; box-shadow: inset 0 1px 2px rgba(0, 0, 0, .4); }
+
+/* formulários */
+body.style-ro.ro-dark input:not([type=range]):not([type=checkbox]):not([type=radio]):not([type=color]), body.style-ro.ro-dark select, body.style-ro.ro-dark textarea { background: #111827; border-color: #3b4a6e; color: #e3e9f7; box-shadow: inset 0 1px 2px rgba(0, 0, 0, .4); }
+body.style-ro.ro-dark label { color: #c3cde3; }
+
+/* pílulas e slots */
+body.style-ro.ro-dark :is(.primary, .ghost, .tab, #controls .ctl) { color: #e3e9f7; border-color: #0f1729; background: linear-gradient(#4a5878 0%, #36435f 50%, #28334c 51%, #323e59 100%); text-shadow: 0 1px 0 rgba(0, 0, 0, .5); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12), 0 1px 0 rgba(0, 0, 0, .3); }
+body.style-ro.ro-dark :is(.primary, .ghost, .tab, #controls .ctl):hover { border-color: #6f9be6; background: linear-gradient(#56678d 0%, #405075 50%, #2f3d5e 51%, #3a4a6f 100%); color: #ffffff; }
+body.style-ro.ro-dark .primary { color: #ffffff; border-color: #2f4f8f; background: linear-gradient(#5d82c8 0%, #4067ad 50%, #2f5396 51%, #3c62a8 100%); }
+body.style-ro.ro-dark .tab.active { color: #2c1e03; border-color: #8a6516; background: linear-gradient(#f6e3a6, #e5c66b 50%, #d6b04c 51%, #ebcf7c); text-shadow: 0 1px 0 rgba(255, 255, 255, .4); }
+body.style-ro.ro-dark #controls .ctl svg.lucide { color: #b8cdf2; }
+body.style-ro.ro-dark #controls .ctl.on { color: #ffffff; border-color: #2f4f8f; background: linear-gradient(#5d82c8 0%, #4067ad 50%, #2f5396 51%, #3c62a8 100%); }
+body.style-ro.ro-dark #controls .ctl.on svg.lucide { color: #ffffff; }
+html.discord-layout body.style-ro.ro-dark #controls { background: linear-gradient(#1f2940, #182033); border-top-color: #34425f; }
+body.style-ro.ro-dark .icon-btn:not(.sm), body.style-ro.ro-dark :is(#viewHead, .group-card:not(.has-banner)) .icon-btn:not(.sm) { background: radial-gradient(ellipse at 50% 30%, #4a5d88 0%, #2c3a5c 60%, #222d49 100%); border-color: #0f1729; color: #cfe0ff; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .15); }
+body.style-ro.ro-dark .icon-btn:not(.sm):hover, body.style-ro.ro-dark :is(#viewHead, .group-card:not(.has-banner)) .icon-btn:not(.sm):hover { background: radial-gradient(ellipse at 50% 30%, #5a6f9e 0%, #34456c 60%, #29365a 100%); border-color: var(--ro-gold); color: #ffffff; }
+body.style-ro.ro-dark .icon-btn.on:not(.sm) { background: radial-gradient(ellipse at 50% 30%, #8fb2ec 0%, #4a73bd 60%, #3a5fa3 100%); border-color: #1d3566; color: #ffffff; }
+body.style-ro.ro-dark .icon-btn.off:not(.sm) { background: radial-gradient(ellipse at 50% 30%, #c76a6a 0%, #8f3434 60%, #742626 100%); border-color: #3f0f0f; color: #ffe3e3; }
+body.style-ro.ro-dark .icon-btn { color: #b8cdf2; }
+
+/* barra de voz (janela de informações) */
+html:not(.mobile) body.style-ro.ro-dark #voiceBar { background: #182033; border-color: #3b4a6e; color: #c3cde3; }
+html:not(.mobile) body.style-ro.ro-dark #voiceBar :is(.vb-channel, .vb-timer) { color: #c3cde3; }
+html:not(.mobile) body.style-ro.ro-dark #voiceBar .ping { color: #b9c5e0; }
+html:not(.mobile) body.style-ro.ro-dark #voiceBar .vb-status svg.lucide { color: #9fc0f5; }
+html:not(.mobile) body.style-ro.ro-dark #voiceBar::after { border-top-color: #2c3a5c; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5'%3E%3Cpath d='M4 0 8 5H0z' fill='%239fc0f5'/%3E%3C/svg%3E") center / 8px 5px no-repeat, linear-gradient(#1f2940, #182033); }
+
+/* janelas, menus, configurações, palco */
+body.style-ro.ro-dark :is(dialog, .card) { box-shadow: inset 0 0 0 1px #2c3a5c, 0 10px 30px rgba(0, 0, 0, .6); }
+body.style-ro.ro-dark dialog::backdrop { background: rgba(3, 7, 16, .55); }
+body.style-ro.ro-dark .st-nav { background: linear-gradient(90deg, #141c2e, #182033); border-right-color: #34425f; }
+body.style-ro.ro-dark .st-tab { color: #c3cde3; }
+body.style-ro.ro-dark .st-tab.active { background: var(--ro-sel); color: #ffffff; box-shadow: inset 0 0 0 1px #4d6aa6; }
+body.style-ro.ro-dark .st-page h3 { color: #9fb3dc; background: linear-gradient(90deg, #4d6aa6, rgba(77, 106, 166, 0)) left bottom / 100% 2px no-repeat; }
+body.style-ro.ro-dark :is(.ctx-menu, #popover) { background: #1a2236; border-color: #0d1424; box-shadow: inset 0 0 0 1px #2c3a5c, 0 6px 18px rgba(0, 0, 0, .55); }
+body.style-ro.ro-dark :is(.ctx-item, .menu-item) { color: #e3e9f7; }
+body.style-ro.ro-dark #stage { background: linear-gradient(#141c2e, #10172a); }
+body.style-ro.ro-dark .pcard { border-color: #0d1424; box-shadow: inset 0 0 0 1px #2c3a5c; }
+body.style-ro.ro-dark .pc-rpg { color: #f2d27a; background: #3a3218; border-color: #8a6516; }
+body.style-ro.ro-dark .rpg-mini-line { color: #f2d27a; }
+body.style-ro.ro-dark .badge { box-shadow: 0 0 0 1px #182033; }
+
+/* rolagem */
+body.style-ro.ro-dark ::-webkit-scrollbar-track, body.style-ro.ro-dark ::-webkit-scrollbar-corner { background: #121a2c; border-left-color: #2c3a5c; }
+body.style-ro.ro-dark ::-webkit-scrollbar-thumb { background: linear-gradient(90deg, #4a6299, #34497a); border-color: #1d2f57; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2); }
+body.style-ro.ro-dark #servers .srv.home .srv-av { background: linear-gradient(#4a5878, #28334c); color: #e3e9f7; box-shadow: 0 0 0 1px #0a1122, inset 0 1px 0 rgba(255, 255, 255, .15); }
+body.style-ro.ro-dark #servers .srv.add .srv-av { background: #1f2940; color: #9fc0f5; }

@@ -104,3 +104,6 @@ Nítido acima valem só para o Nítido; o Aventura tem as próprias, e as duas n
 - **Mascote:** a valquíria (`renderer/mascots/valquiria.png`, 6 quadros) voa no canto de baixo à direita quando a
   pessoa não escolheu outro. O voo para nordeste e a volta vêm dos próprios quadros; não há deslocamento por CSS.
 - **Movimento:** cursor e mascote param com "Reduzir animações" do app ou do Windows.
+- **Padrão e modo escuro:** desde a 3.5 o Aventura é o visual padrão no PC (no celular continua o Nítido). Na
+  primeira abertura depois de atualizar, uma janela pede **Claro** (tema `ro`) ou **Escuro** (tema `roDark`,
+  `body.ro-dark`); escolheu uma vez (`settings.lookModeChosen`), não pergunta mais.
