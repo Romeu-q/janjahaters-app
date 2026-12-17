@@ -45,12 +45,8 @@ body.style-ro .tb-buttons button { color: #fff; }
 body.style-ro .tb-buttons button:hover { background: rgba(255, 255, 255, .18); }
 body.style-ro .tb-buttons button.close:hover { background: var(--ro-red); }
 
-/* fundo atrás das janelas: céu de campo, com uma trama leve (o fundo próprio da pessoa continua valendo) */
-body.style-ro:not(.has-bg) #app {
-  background:
-    repeating-linear-gradient(45deg, rgba(255, 255, 255, .05) 0 2px, transparent 2px 12px),
-    linear-gradient(180deg, #7ea6d8 0%, #a9c6e8 55%, #b9d3a6 100%);
-}
+/* fundo atrás das janelas: céu de campo (o fundo próprio da pessoa continua valendo) */
+body.style-ro:not(.has-bg) #app { background: linear-gradient(180deg, #7ea6d8 0%, #a9c6e8 55%, #b9d3a6 100%); }
 html.discord-layout body.style-ro #app, body.style-ro #app { gap: 6px; padding: 6px; }
 
 /* ---------- janelas: lateral, centro e direita ---------- */

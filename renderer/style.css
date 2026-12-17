@@ -5,7 +5,7 @@
   --panel-3: #2c3137;
   --line: #2a2e34;
   --text: #e4e6ea;
-  --muted: #8b929c;
+  --muted: #a0a7b1;
   --faint: #5d636c;
   --accent: #ff7a1a;
   --accent-2: #ff9a4d;
@@ -258,7 +258,7 @@ input[type=range] { accent-color: var(--accent); }
 
 /* ---------- telas e modais ---------- */
 .overlay { position: fixed; inset: 34px 0 0; background: radial-gradient(ellipse at top, #241d17, var(--bg) 60%); display: grid; place-items: center; z-index: 50; }
-.card { width: min(420px, 92vw); background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 28px; box-shadow: 0 30px 80px rgba(0,0,0,.5); }
+.card { width: min(420px, 92vw); background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 28px; box-shadow: 0 12px 32px rgba(0,0,0,.45); }
 .setup-logo { width: 52px; height: 52px; border-radius: 12px; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; font-weight: 900; font-size: 26px; }
 .card h1 { margin: 14px 0 4px; font-size: 22px; }
 label { display: flex; flex-direction: column; gap: 5px; margin-top: 14px; font-size: 12px; font-weight: 600; color: var(--muted); }
@@ -285,7 +285,7 @@ input:focus, select:focus { border-color: var(--accent); }
 .ghost:hover { background: #363c43; }
 .danger-text { color: var(--red); background: none; }
 
-dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 14px; padding: 24px; width: min(460px, 92vw); box-shadow: 0 30px 80px rgba(0,0,0,.5); }
+dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 14px; padding: 24px; width: min(460px, 92vw); box-shadow: 0 12px 32px rgba(0,0,0,.45); }
 dialog::backdrop { background: rgba(0,0,0,.6); }
 dialog h2 { margin: 0 0 6px; font-size: 18px; }
 dialog h3 { margin: 18px 0 0; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--accent-2); }
@@ -431,7 +431,7 @@ img.logo { width: 22px; height: 22px; border-radius: 6px; }
 .msg-actions .icon-btn.danger:hover { color: var(--red); }
 .bot-tag { background: var(--accent); color: var(--on-accent); font-size: 9px; font-weight: 800; letter-spacing: .05em; padding: 1px 5px; border-radius: 3px; }
 .msg.bot .text { color: #cfd2d8; }
-.sys-line { margin: 8px 14px; padding: 8px 10px; background: var(--panel-2); border-left: 3px solid var(--accent); border-radius: 6px; font-size: 13px; color: var(--text); white-space: pre-wrap; user-select: text; }
+.sys-line { margin: 8px 14px; padding: 8px 10px; background: color-mix(in srgb, var(--accent) 8%, var(--panel-2)); border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line)); border-radius: 6px; font-size: 13px; color: var(--text); white-space: pre-wrap; user-select: text; }
 .sys-line .muted { font-size: 11px; display: block; margin-top: 2px; }
 
 #npMute { width: 28px; height: 28px; }
@@ -938,7 +938,7 @@ html:not(.mobile) .group-name { font-size: 13.5px; }
 html:not(.mobile) .group-sub { font-size: 11px; }
 html:not(.mobile) .group-desc { display: none; }
 html:not(.mobile) #channels { padding: 6px 6px 10px 12px; }
-html:not(.mobile) .ch-head { padding: 10px 4px 4px 2px; font-size: 10.5px; letter-spacing: .1em; }
+html:not(.mobile) .ch-head { padding: 10px 4px 4px 2px; font-size: 11px; letter-spacing: .1em; }
 html:not(.mobile) .ch-list { border-left: 1px solid var(--line); margin-left: 8px; }
 html:not(.mobile) .ch-list > li { position: relative; }
 html:not(.mobile) .ch-list > li::before { content: ""; position: absolute; left: 0; top: 13px; width: 9px; border-top: 1px solid var(--line); }
@@ -1632,7 +1632,7 @@ textarea.rt-in { width: 100%; resize: vertical; }
 .rt-pick-list { overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 2px; border-right: 1px solid var(--line); }
 .rt-pick-i { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 6px 9px; border: 0; border-radius: 8px; background: none; text-align: left; }
 .rt-pick-i:hover { background: var(--panel-2); }
-.rt-pick-i.on { background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); }
+.rt-pick-i.on { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
 .rt-pick-i small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 .rt-pick-detail { overflow-y: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
 .rt-pick-detail > .rt-entry, .rt-pick-detail > div { align-self: stretch; }
@@ -1700,7 +1700,7 @@ textarea.rt-in { width: 100%; resize: vertical; }
 .rt-ab[open] { padding-bottom: 10px; }
 .rt-ab .rt-prose, .rt-ab .rt-meta { margin-top: 4px; font-size: 12.5px; }
 .rt-inv, .rt-mrow, .rt-prow { display: flex; align-items: center; gap: 6px; padding: 5px 9px; border-radius: 10px; background: var(--panel-2); flex-wrap: wrap; }
-.rt-inv.eq { box-shadow: inset 2px 0 0 var(--accent); }
+.rt-inv.eq { box-shadow: inset 0 0 0 1px var(--accent); }
 .rt-inv-n { flex: 1; min-width: 120px; display: flex; flex-direction: column; align-items: flex-start; border: 0; background: none; text-align: left; padding: 0; }
 .rt-inv-n:hover b { color: var(--accent-2); }
 .rt-inv-n small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
@@ -1736,7 +1736,7 @@ dialog.ch-dlg { width: min(640px, calc(100vw - 32px)); }
 .cp-targets { width: 170px; flex: none; display: flex; flex-direction: column; gap: 2px; padding-right: 8px; border-right: 1px solid var(--line); overflow-y: auto; max-height: 52vh; }
 .cp-target { display: flex; align-items: center; gap: 8px; padding: 7px 9px; border: 0; border-radius: 8px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 .cp-target:hover { background: var(--panel-2); }
-.cp-target.on { background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); }
+.cp-target.on { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
 .cp-target.changed span:last-child::after { content: ' •'; color: var(--accent); }
 .cp-list { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; overflow-y: auto; max-height: 52vh; }
 .cp-list > p { margin: 0 0 4px; }

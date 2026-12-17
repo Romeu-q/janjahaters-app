@@ -271,7 +271,9 @@ function setIcon(btn, name) {
 const EASE = [0.2, 0.8, 0.2, 1];
 // estilo "Bolha" (o padrão): as coisas aparecem com um pulinho de mola, como uma bolha
 const bubbly = () => document.body.classList.contains('style-bolha');
-const noMotion = () => typeof look !== 'undefined' && look.noAnim;
+// "Reduzir animações" do app ou do Windows (Configurações > Acessibilidade > Efeitos visuais)
+const osReduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const noMotion = () => osReduceMotion.matches || (typeof look !== 'undefined' && look.noAnim);
 const SPRING = { type: 'spring', stiffness: 460, damping: 22 };
 function popIn(els, opts = {}) {
   if (noMotion()) return Promise.resolve();
@@ -7840,14 +7842,14 @@ $('#lkStyle').onchange = () => {
 };
 const THEMES = {
   linear: { name: 'Nítido', accent: '#f2762e', bg: '#0b0c0e', panel: '#111214', panel2: '#17181b', panel3: '#1f2124', line: '#24262a', text: '#edeef0', muted: '#9a9da5', faint: '#6e7179', input: '#0b0c0e', code: '#0b0c0e' },
-  padrao: { name: 'Janja', accent: '#ff7a1a', bg: '#141619', panel: '#1c1f23', panel2: '#23272c', panel3: '#2c3137', line: '#2a2e34', text: '#e4e6ea', muted: '#8b929c', faint: '#5d636c', input: '#121416', code: '#0f1113' },
+  padrao: { name: 'Janja', accent: '#ff7a1a', bg: '#141619', panel: '#1c1f23', panel2: '#23272c', panel3: '#2c3137', line: '#2a2e34', text: '#e4e6ea', muted: '#a0a7b1', faint: '#5d636c', input: '#121416', code: '#0f1113' },
   grafite: { name: 'Grafite', accent: '#5865f2', bg: '#1e1f22', panel: '#2b2d31', panel2: '#313338', panel3: '#3f4147', line: '#3a3c42', text: '#f2f3f5', muted: '#b5bac1', faint: '#80848e', input: '#1e1f22', code: '#1e1f22' },
   meianoite: { name: 'Meia-noite', accent: '#ff7a1a', bg: '#000000', panel: '#0a0a0c', panel2: '#121215', panel3: '#1c1c20', line: '#1c1c21', text: '#e8e8ec', muted: '#8a8a94', faint: '#55555e', input: '#000000', code: '#050506' },
   roxo: { name: 'Uva', accent: '#b07cff', bg: '#15111c', panel: '#1d1726', panel2: '#251d31', panel3: '#30263f', line: '#2c2338', text: '#ece6f5', muted: '#9d93ad', faint: '#665c75', input: '#120e18', code: '#100c15' },
   oceano: { name: 'Oceano', accent: '#3aa8f0', bg: '#0c141c', panel: '#111c26', panel2: '#162330', panel3: '#1e2e3e', line: '#1b2a38', text: '#e2ecf5', muted: '#8aa0b4', faint: '#566a7c', input: '#0a1118', code: '#081016' },
   floresta: { name: 'Floresta', accent: '#4fd18b', bg: '#0f1712', panel: '#141f18', panel2: '#1a271f', panel3: '#223328', line: '#1f2d24', text: '#e3efe7', muted: '#8fa597', faint: '#5a6e61', input: '#0c140f', code: '#0a110d' },
   sakura: { name: 'Sakura', accent: '#ff6fb5', bg: '#1a1216', panel: '#22171d', panel2: '#2b1d25', panel3: '#382530', line: '#33222c', text: '#f5e6ee', muted: '#b096a4', faint: '#7a6170', input: '#160f13', code: '#130d11' },
-  ro: { name: 'Aventura', light: true, accent: '#3f6fc4', bg: '#8fb0d8', panel: '#fdfdfe', panel2: '#ffffff', panel3: '#e6ecf6', line: '#b9c6de', text: '#1d2738', muted: '#55657f', faint: '#8593aa', input: '#ffffff', code: '#eef3fa' },
+  ro: { name: 'Aventura', light: true, accent: '#3f6fc4', bg: '#8fb0d8', panel: '#fdfdfe', panel2: '#ffffff', panel3: '#e6ecf6', line: '#b9c6de', text: '#1d2738', muted: '#4a5a74', faint: '#8593aa', input: '#ffffff', code: '#eef3fa' },
   claro: { name: 'Claro', light: true, accent: '#e8640c', bg: '#e3e5e8', panel: '#f2f3f5', panel2: '#ffffff', panel3: '#e3e5e8', line: '#d4d7dc', text: '#1e1f22', muted: '#5c6370', faint: '#8a919c', input: '#ffffff', code: '#e8eaee' },
 };
 const FONT_FAMILIES = {
@@ -7864,6 +7866,7 @@ const isLight = (h) => {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.55;
 };
 let lookBgUrl = null;
+osReduceMotion.addEventListener('change', () => applyLook()); // mudou no Windows: aplica na hora
 async function applyLook() {
   const t = THEMES[look.theme] || THEMES.padrao;
   const accent = cleanHex(look.accent) || t.accent;
@@ -7901,7 +7904,7 @@ async function applyLook() {
   const b = document.body;
   b.classList.toggle('light', !!t.light);
   b.classList.toggle('compact', !!look.compact);
-  b.classList.toggle('no-anim', !!look.noAnim);
+  b.classList.toggle('no-anim', noMotion());
   b.classList.toggle('style-bolha', look.style === 'bolha');
   b.classList.toggle('style-linear', look.style !== 'bolha' && look.style !== 'classico');
   b.classList.toggle('style-ro', look.style === 'ro');
@@ -7946,7 +7949,7 @@ async function applyLook() {
 // próprio (mãozinha nos botões, balão nos campos de texto) não é afetado.
 let roCursorTimer = 0;
 function roCursorLoop() {
-  const on = look.style === 'ro' && !look.noAnim && !isMobile;
+  const on = look.style === 'ro' && !noMotion() && !isMobile;
   clearTimeout(roCursorTimer);
   roCursorTimer = 0;
   document.body.style.cursor = '';

@@ -84,3 +84,23 @@ O texto apagado nunca carrega informação necessária. Texto de ajuda e placeho
 - Cartão claro com sombra grande, botão em pílula, ícone em emoji na interface.
 - Título em maiúsculas colorido. Texto cinza claro sobre fundo claro.
 - Mais de 2 famílias de fonte. Espaçamento fora da grade de 8.
+
+## Estilo Aventura (`body.style-ro`, em `renderer/ro.css`)
+
+Segundo mundo visual, escolhido em Aparência. Referência: a interface clássica do Ragnarok Online. As regras do
+Nítido acima valem só para o Nítido; o Aventura tem as próprias, e as duas não se misturam.
+
+- **Layout:** igual ao do Discord (`html.discord-layout`): servidores à esquerda com o botão de conversas no topo,
+  controles da call embaixo do palco, barra de voz e cartão do usuário no canto de baixo à esquerda.
+- **Janelas:** corpo branco, moldura azul-acinzentada de 1 px, raio 5 px, e faixa de título em degradê azul
+  (`--ro-title`) com texto branco. É a única exceção a "nada de gradiente": o degradê é a assinatura do mundo.
+- **Botões:** pílulas de 20 a 22 px, branco para cinza, texto 11 px normal. Aba ativa em dourado (`--ro-gold`).
+  Entrar na call é verde; sair e ruído desligado são vermelhos.
+- **Ícones:** dentro de slots ovais azul-claros, como os espaços do inventário. Hover dourado, ligado azul, mudo
+  vermelho.
+- **Tipo:** Tahoma 12 px (a fonte do cliente clássico), sem Inter.
+- **Cursores** (`renderer/cursors/`): seta que gira uma vez e pausa 1,5 s, mãozinha em clicáveis, segunda
+  mãozinha ao pressionar, balão em campos de texto. Nenhum outro.
+- **Mascote:** a valquíria (`renderer/mascots/valquiria.png`, 6 quadros) voa no canto de baixo à direita quando a
+  pessoa não escolheu outro. O voo para nordeste e a volta vêm dos próprios quadros; não há deslocamento por CSS.
+- **Movimento:** cursor e mascote param com "Reduzir animações" do app ou do Windows.
