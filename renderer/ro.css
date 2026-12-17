@@ -1,0 +1,302 @@
+/* =====================================================================================================
+   janjahaters — estilo "Aventura": cara de cliente de MMO clássico (janelas azul-claras com faixa de título,
+   botões chanfrados, fonte pequena e nítida), inspirado no Ragnarok Online. Desenho próprio: nenhuma imagem
+   do jogo. Vale com body.style-ro, que vem junto com body.style-linear (este arquivo só troca a pele).
+   As cores base vêm do tema "Aventura" (variáveis do applyLook); aqui ficam a moldura e os detalhes.
+   ===================================================================================================== */
+
+body.style-ro {
+  --ro-ink: #1f3561;          /* texto de título */
+  --ro-frame: #7d90b6;        /* linha de fora das janelas */
+  --ro-frame-2: #8fa9d4;      /* linha de dentro */
+  --ro-title: linear-gradient(90deg, #3b63b1 0%, #5b83cd 55%, #a3bfe9 100%); /* faixa de título: azul forte, texto branco */
+  --ro-title-dark: linear-gradient(#5d86c6 0%, #3f67aa 55%, #335894 100%);
+  --ro-btn: linear-gradient(#ffffff 0%, #eef3fb 48%, #d7e2f3 52%, #e6edf8 100%);
+  --ro-btn-hover: linear-gradient(#ffffff 0%, #e5eefc 48%, #c6d8f4 52%, #d8e5f8 100%);
+  --ro-btn-down: linear-gradient(#cbd9f0, #e3ebf8);
+  --ro-sel: #c9dbf6;
+  --ro-hover: #e6eefb;
+  --ro-gold: #d9a531;
+  --ro-hp: #3fae49;
+  --ro-sp: #3d7fd6;
+  --ro-red: #cf3f3f;
+  --amber: #a8740f;           /* dourado legível no fundo claro */
+  --radius: 5px;
+  --radius-sm: 3px;
+  --green: #2f9a3a;
+  --red: #c93535;
+  --shadow-overlay: 0 0 0 1px var(--ro-frame), 0 6px 18px rgba(20, 40, 80, .35);
+  font: 12px/17px var(--font-ui, Tahoma, Verdana, sans-serif);
+  letter-spacing: 0;
+  -webkit-font-smoothing: auto;
+  cursor: url("cursors/arrow0.png") 0 0, auto; /* seta parada; o app troca os quadros arrow0..5 em loop */
+}
+body.style-ro :is(button, a, [role=button], .ch, .srv, .tab, label.check, summary, select) { cursor: url("cursors/point0.png") 1 2, pointer; }
+body.style-ro :is(button, a, [role=button], .ch, .srv, .tab, label.check, summary, select):active { cursor: url("cursors/point1.png") 1 2, pointer; }
+/* onde o app pedia a seta do sistema, usa a seta animada do body */
+body.style-ro :is(:disabled, .res-head, .results .empty, .queue-sep, .role-head, .dm-row.req) { cursor: inherit !important; }
+body.style-ro :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]), textarea, [contenteditable=true]) { cursor: url("cursors/text.png") 11 22, text; }
+
+/* ---------- moldura do programa ---------- */
+body.style-ro #titlebar { background: var(--ro-title-dark); color: #fff; border-bottom: 1px solid #22406f; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35); }
+body.style-ro #titlebar .tb-brand { color: #fff; font-weight: 700; text-shadow: 0 1px 0 rgba(0, 0, 0, .35); }
+body.style-ro #titlebar .tb-group, body.style-ro #titlebar .tb-status { color: #dbe7fa; }
+body.style-ro .tb-buttons button { color: #fff; }
+body.style-ro .tb-buttons button:hover { background: rgba(255, 255, 255, .18); }
+body.style-ro .tb-buttons button.close:hover { background: var(--ro-red); }
+
+/* fundo atrás das janelas: céu de campo, com uma trama leve (o fundo próprio da pessoa continua valendo) */
+body.style-ro:not(.has-bg) #app {
+  background:
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, .05) 0 2px, transparent 2px 12px),
+    linear-gradient(180deg, #7ea6d8 0%, #a9c6e8 55%, #b9d3a6 100%);
+}
+html.discord-layout body.style-ro #app, body.style-ro #app { gap: 6px; padding: 6px; }
+
+/* ---------- janelas: lateral, centro e direita ---------- */
+body.style-ro :is(.side-main, #center, #right) {
+  background: var(--panel);
+  border: 1px solid var(--ro-frame);
+  border-radius: var(--radius);
+  box-shadow: inset 0 0 0 1px #ffffff, 0 2px 0 rgba(30, 60, 110, .18), 0 4px 14px rgba(30, 60, 110, .18);
+  overflow: hidden;
+}
+body.style-ro #side { background: none; border: 0; gap: 6px; }
+body.style-ro .side-main { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+body.style-ro #side > .resizer, body.style-ro #right > .resizer { opacity: 0; }
+
+/* faixa de título de cada janela */
+body.style-ro :is(.group-card, #viewHead, #right .tabs) {
+  background: var(--ro-title);
+  border-bottom: 1px solid var(--ro-frame-2);
+  box-shadow: inset 0 1px 0 #fff;
+  color: var(--ro-ink);
+}
+body.style-ro .group-card.has-banner { background-blend-mode: soft-light; }
+body.style-ro .group-name, body.style-ro #viewTitle { color: var(--ro-ink); font-weight: 700; font-size: 12.5px; text-shadow: 0 1px 0 #fff; }
+body.style-ro .group-sub, body.style-ro #viewSub, body.style-ro .view-topic { color: #4e6187; font-size: 11px; }
+body.style-ro #viewHead { min-height: 34px; }
+body.style-ro #viewHead #viewIcon { color: #4a6aa3; }
+body.style-ro .group-avatar { border-radius: 3px; box-shadow: 0 0 0 1px var(--ro-frame), inset 0 1px 0 rgba(255, 255, 255, .5); }
+
+/* ---------- barra de servidores (como no Discord: amigos no topo, depois os servidores) ---------- */
+body.style-ro #servers { background: linear-gradient(90deg, #2f4f86, #3c5f9a); border: 1px solid #27457a; border-radius: var(--radius); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25); padding: 8px 0; }
+body.style-ro #servers .srv-av { border-radius: 6px; box-shadow: 0 0 0 1px #1d355f, inset 0 1px 0 rgba(255, 255, 255, .45); }
+body.style-ro #servers .srv:hover .srv-av { border-radius: 6px; box-shadow: 0 0 0 2px #f2d27a, inset 0 1px 0 rgba(255, 255, 255, .45); }
+body.style-ro #servers .srv.active .srv-av { border-radius: 6px; box-shadow: 0 0 0 2px var(--ro-gold), 0 0 8px rgba(242, 210, 122, .8); }
+body.style-ro #servers .srv::before { background: #f2d27a; }
+body.style-ro #servers .srv.add .srv-av, body.style-ro #servers .srv.add { color: #cfe0fb; }
+body.style-ro #servers .srv.home .srv-av { background: var(--ro-btn); color: var(--ro-ink); }
+body.style-ro #servers .srv.home .srv-av svg { width: 20px; height: 20px; }
+#servers .srv.home, #servers .srv-sep { display: none; }
+html.discord-layout #servers .srv.home { display: block; }
+html.discord-layout #servers .srv-sep { display: block; flex: none; width: 28px; height: 2px; border-radius: 1px; background: rgba(255, 255, 255, .35); }
+
+/* ---------- lista de canais ---------- */
+body.style-ro #channels { background: none; }
+body.style-ro .ch-head { color: #3b5384; font-weight: 700; font-size: 11px; letter-spacing: .02em; text-transform: none; }
+body.style-ro .ch-head > span::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 6px; vertical-align: 1px; background: linear-gradient(135deg, #7ca2dc, #3f67aa); border: 1px solid #2c4f8a; transform: rotate(45deg); }
+body.style-ro .cat-head { color: #3b5384; font-weight: 700; font-size: 11px; }
+body.style-ro .ch { border-radius: 3px; color: #2a3a57; border: 1px solid transparent; font-size: 12px; }
+body.style-ro .ch:hover { background: var(--ro-hover); color: #12213d; }
+body.style-ro .ch.active { background: var(--ro-sel); border-color: #8fb0e0; color: #0f2347; font-weight: 700; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .7); }
+body.style-ro .ch.unread { color: #0f2347; font-weight: 700; }
+
+/* ---------- voz conectada e você (canto de baixo à esquerda, como no Discord) ---------- */
+body.style-ro #voiceBar { background: linear-gradient(#eaf6ea, #d3ecd5); border-top: 1px solid #8fc394; color: #1f5a26; }
+body.style-ro #voiceBar .vb-status { color: #217a2c; font-weight: 700; }
+body.style-ro .vb-channel { color: #3c5a40; }
+body.style-ro .me-card { background: var(--ro-title); border-top: 1px solid var(--ro-frame-2); box-shadow: inset 0 1px 0 #fff; }
+body.style-ro #meName { color: var(--ro-ink); font-weight: 700; }
+body.style-ro .me-sub { color: #4e6187; font-size: 11px; }
+
+/* ---------- botões ---------- */
+body.style-ro :is(.primary, .ghost) {
+  height: 26px; padding: 0 12px; border-radius: var(--radius-sm); font-size: 12px; font-weight: 700;
+  background: var(--ro-btn); color: var(--ro-ink); border: 1px solid #7f9aca; box-shadow: inset 0 1px 0 #fff, 0 1px 0 rgba(30, 60, 110, .15);
+  text-shadow: 0 1px 0 #fff; filter: none;
+}
+body.style-ro :is(.primary, .ghost):hover { background: var(--ro-btn-hover); border-color: #5f7fb8; filter: none; }
+body.style-ro :is(.primary, .ghost):active { background: var(--ro-btn-down); box-shadow: inset 0 1px 2px rgba(30, 60, 110, .3); }
+body.style-ro .primary { border-color: #4f73b4; background: linear-gradient(#f4f8ff 0%, #dce8fb 48%, #b9cff2 52%, #cfdff7 100%); }
+body.style-ro .primary.danger { color: #fff; text-shadow: 0 -1px 0 rgba(0, 0, 0, .3); border-color: #8f2222; background: linear-gradient(#e86a6a, #c93535 52%, #b52a2a); }
+body.style-ro :is(.primary, .ghost).sm { height: 22px; padding: 0 10px; font-size: 11.5px; }
+body.style-ro .icon-btn { color: #42598a; border-radius: 3px; }
+body.style-ro .icon-btn:hover { background: var(--ro-hover); color: #12213d; box-shadow: inset 0 0 0 1px #9fb8e0; }
+body.style-ro .icon-btn.on { color: var(--ro-sp); }
+body.style-ro .icon-btn.off { color: var(--ro-red); }
+
+/* controles da call embaixo do palco (layout do Discord) */
+html.discord-layout body.style-ro #controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 8px 10px 10px; background: var(--ro-title); border-top: 1px solid var(--ro-frame-2); }
+body.style-ro #controls .ctl { display: inline-flex; flex-direction: row; align-items: center; justify-content: center; gap: 6px; min-width: 0; width: 44px; height: 34px; padding: 0; border-radius: var(--radius-sm); background: var(--ro-btn); border: 1px solid #7f9aca; color: var(--ro-ink); font: 700 12px/1 var(--font-ui); box-shadow: inset 0 1px 0 #fff, 0 1px 0 rgba(30, 60, 110, .15); }
+body.style-ro #controls .ctl:hover { background: var(--ro-btn-hover); border-color: #5f7fb8; }
+body.style-ro #controls .ctl span { display: none; color: inherit; }
+body.style-ro #controls .ctl.join { width: auto; padding: 0 14px; }
+body.style-ro #controls .ctl.join span { display: inline; }
+html.discord-layout body.style-ro #controls { flex-wrap: nowrap; }
+body.style-ro #controls .ctl.on { color: var(--ro-sp); border-color: #4f73b4; background: linear-gradient(#f4f8ff, #c9dbf6); }
+body.style-ro #controls .ctl.off { color: #fff; border-color: #8f2222; background: linear-gradient(#e86a6a, #c93535 52%, #b52a2a); text-shadow: 0 -1px 0 rgba(0, 0, 0, .3); }
+body.style-ro #controls .ctl.join { order: 99; margin-left: 8px; color: #fff; border-color: #2a6f31; background: linear-gradient(#7fd086, #3fae49 52%, #2f9a3a); text-shadow: 0 -1px 0 rgba(0, 0, 0, .3); }
+body.style-ro #controls .ctl.join.leave { border-color: #8f2222; background: linear-gradient(#e86a6a, #c93535 52%, #b52a2a); }
+body.style-ro #controls .ctl:disabled { opacity: .55; }
+
+/* ---------- abas da direita: abas de janela ---------- */
+body.style-ro #right .tabs { padding: 4px 4px 0; gap: 2px; align-items: flex-end; }
+body.style-ro .tab { height: 26px; padding: 0 10px; border: 1px solid #9fb4d6; border-bottom: 0; border-radius: 4px 4px 0 0; background: linear-gradient(#e7eef9, #cfdcf1); color: #3b5384; font-size: 11.5px; font-weight: 700; }
+body.style-ro .tab:hover { background: linear-gradient(#ffffff, #dde8f8); color: var(--ro-ink); }
+body.style-ro .tab.active { background: var(--panel); color: var(--ro-ink); border-color: var(--ro-frame); margin-bottom: -1px; height: 27px; }
+body.style-ro .tab-ink { display: none; }
+
+/* ---------- mensagens: caixa de chat ---------- */
+body.style-ro #messages { background: #ffffff; }
+body.style-ro .msg { border-radius: 0; }
+body.style-ro .msg:hover { background: #f1f6fd; }
+body.style-ro .msg .author { font-weight: 700; font-size: 12px; }
+body.style-ro .msg .text { color: #1d2738; font-size: 12.5px; line-height: 18px; }
+body.style-ro .msg time { color: #8593aa; font-size: 10.5px; }
+body.style-ro .msg.mention { background: #fff6da; box-shadow: inset 3px 0 0 var(--ro-gold); }
+body.style-ro .msg .text code, body.style-ro .msg .text pre { background: #eef3fa; border: 1px solid #c9d6ea; color: #23365c; }
+body.style-ro .reactions .rx { background: #eef3fa; border: 1px solid #c3d2ea; border-radius: 3px; }
+body.style-ro .reactions .rx.mine { background: #dce8fb; border-color: var(--ro-sp); }
+
+/* caixa de digitar: linha de chat com moldura funda */
+body.style-ro #composer { background: none; }
+body.style-ro #composer .composer-row { background: #ffffff; border: 1px solid #7f9aca; border-radius: 3px; box-shadow: inset 0 1px 2px rgba(30, 60, 110, .2); }
+body.style-ro #composer:focus-within .composer-row { border-color: var(--ro-sp); box-shadow: inset 0 1px 2px rgba(30, 60, 110, .2), 0 0 0 2px rgba(61, 127, 214, .25); }
+body.style-ro #composer textarea { font-size: 12.5px; }
+
+/* ---------- formulários ---------- */
+body.style-ro input:not([type=range]):not([type=checkbox]):not([type=radio]):not([type=color]), body.style-ro select, body.style-ro textarea {
+  min-height: 26px; padding: 4px 8px; border-radius: 3px; border: 1px solid #8ea6cf; background: #fff; color: #1d2738; font-size: 12px; box-shadow: inset 0 1px 2px rgba(30, 60, 110, .15);
+}
+body.style-ro :is(input, select, textarea):focus { border-color: var(--ro-sp); box-shadow: inset 0 1px 2px rgba(30, 60, 110, .15), 0 0 0 2px rgba(61, 127, 214, .25); }
+body.style-ro label { font-size: 12px; font-weight: 700; color: #2a3a57; }
+body.style-ro input[type=range] { accent-color: var(--ro-sp); }
+body.style-ro input[type=checkbox], body.style-ro input[type=radio] { accent-color: var(--ro-sp); }
+
+/* ---------- janelas de diálogo, menus e avisos ---------- */
+body.style-ro dialog, body.style-ro .card {
+  background: var(--panel-solid); color: var(--text); border: 1px solid var(--ro-frame); border-radius: 6px;
+  box-shadow: inset 0 0 0 1px #fff, 0 10px 30px rgba(20, 40, 80, .45);
+}
+body.style-ro dialog::backdrop { background: rgba(30, 50, 90, .35); }
+body.style-ro dialog h2, body.style-ro .card h2, body.style-ro .st-page h2 {
+  margin: -1px -1px 12px; padding: 6px 12px; font-size: 13px; color: var(--ro-ink); background: var(--ro-title); border-bottom: 1px solid var(--ro-frame-2); text-shadow: 0 1px 0 #fff;
+}
+body.style-ro .st-page h3 { color: #3b5384; font-size: 12px; border-bottom: 1px dotted #9fb4d6; padding-bottom: 3px; }
+body.style-ro .st-nav { background: linear-gradient(90deg, #e3ecf9, #d3e0f3); border-right: 1px solid var(--ro-frame-2); }
+body.style-ro .st-tab { border-radius: 3px; color: #2a3a57; font-size: 12px; }
+body.style-ro .st-tab:hover { background: var(--ro-hover); }
+body.style-ro .st-tab.active { background: var(--ro-sel); color: #0f2347; font-weight: 700; box-shadow: inset 0 0 0 1px #8fb0e0; }
+body.style-ro :is(.ctx-menu, #popover) { background: #fbfdff; border: 1px solid var(--ro-frame); border-radius: 4px; box-shadow: inset 0 0 0 1px #fff, 0 6px 18px rgba(20, 40, 80, .35); }
+body.style-ro :is(.ctx-item, .menu-item) { border-radius: 2px; color: #1d2738; font-size: 12px; }
+body.style-ro :is(.ctx-item, .menu-item):hover { background: linear-gradient(#5d86c6, #3f67aa); color: #fff; }
+body.style-ro :is(.ctx-item, .menu-item):hover svg.lucide { color: #fff; }
+body.style-ro .ctx-head { color: var(--ro-ink); font-weight: 700; background: var(--ro-title); margin: -4px -4px 4px; padding: 6px 10px; border-bottom: 1px solid var(--ro-frame-2); border-radius: 4px 4px 0 0; }
+body.style-ro #toast { background: rgba(24, 40, 72, .92); color: #fff; border: 1px solid #8fa9d4; border-radius: 4px; }
+body.style-ro .badge { background: var(--ro-red); color: #fff; border-radius: 8px; box-shadow: 0 0 0 1px #fff; }
+body.style-ro .theme-tile.active { box-shadow: 0 0 0 2px var(--ro-gold); }
+
+/* ---------- pessoas e cartões da call ---------- */
+body.style-ro .people li { border-radius: 3px; }
+body.style-ro .people li:hover { background: var(--ro-hover); }
+body.style-ro .role-head { color: #3b5384; font-weight: 700; font-size: 11px; }
+body.style-ro .pcard { border: 1px solid var(--ro-frame); border-radius: 5px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .5); }
+body.style-ro .pcard.speaking { box-shadow: 0 0 0 2px var(--ro-hp), 0 0 10px rgba(63, 174, 73, .6); }
+body.style-ro #stage { background: linear-gradient(#e9f0fa, #dbe6f5); }
+
+/* ---------- barras de rolagem azuis com trilho fundo ---------- */
+body.style-ro ::-webkit-scrollbar { width: 12px; height: 12px; }
+body.style-ro ::-webkit-scrollbar-track { background: #e3ebf7; border-left: 1px solid #c3d2ea; }
+body.style-ro ::-webkit-scrollbar-thumb { background: linear-gradient(90deg, #a9c2ea, #7499d2); border: 1px solid #4f73b4; border-radius: 2px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6); }
+body.style-ro ::-webkit-scrollbar-thumb:hover { background: linear-gradient(90deg, #b9cff2, #5f88c8); }
+body.style-ro ::-webkit-scrollbar-corner { background: #e3ebf7; }
+body.style-ro :is(#messages, #channels, .chat-scroll) { scrollbar-width: auto; scrollbar-color: auto; }
+
+/* foco pelo teclado */
+body.style-ro :is(button, a, input, select, textarea, [tabindex]):focus-visible { outline: 2px solid var(--ro-gold); outline-offset: 1px; }
+
+/* =====================================================================================================
+   Detalhes do jeito do cliente clássico: título branco na faixa azul, botões em pílula, ícones dentro de
+   "slots" ovais azul-claros (como os espaços vazios do inventário), slider azul com bolinha.
+   ===================================================================================================== */
+body.style-ro :is(.side-main, #center, #right) { background: #fdfdfe; }
+body.style-ro #messages { background: #fdfdfe; }
+
+/* títulos brancos nas faixas azuis */
+body.style-ro :is(.group-card, #viewHead, #right .tabs) { color: #fff; border-bottom: 1px solid #2f5398; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35); }
+body.style-ro :is(.group-name, #viewTitle) { color: #fff; font-size: 12px; text-shadow: 0 1px 0 rgba(10, 30, 70, .55); }
+body.style-ro :is(.group-sub, #viewSub, .view-topic) { color: #e3ecfb; }
+body.style-ro #viewHead #viewIcon { color: #fff; }
+body.style-ro #viewHead { min-height: 26px; padding-top: 3px; padding-bottom: 3px; border-radius: 4px 4px 0 0; }
+body.style-ro :is(dialog h2, .card h2, .st-page h2) { color: #fff; text-shadow: 0 1px 0 rgba(10, 30, 70, .55); border-bottom: 1px solid #2f5398; font-size: 12px; padding: 4px 10px; border-radius: 4px 4px 0 0; }
+body.style-ro .ctx-head { color: #fff; text-shadow: 0 1px 0 rgba(10, 30, 70, .55); border-bottom-color: #2f5398; }
+body.style-ro .me-card { background: linear-gradient(#ffffff, #eef2f9); border-top: 1px solid #b9c6de; box-shadow: none; }
+body.style-ro #meName { color: #1d2738; }
+body.style-ro .st-page h3 { border-bottom: 0; padding-bottom: 4px; background: linear-gradient(90deg, #5b83cd, rgba(163, 191, 233, 0)) left bottom / 100% 2px no-repeat; }
+
+/* abas da direita: pílulas na faixa azul */
+body.style-ro #right .tabs { padding: 4px 6px; gap: 3px; align-items: center; }
+body.style-ro .tab { height: 20px; padding: 0 10px; border: 1px solid #9aa3b3; border-radius: 10px; background: linear-gradient(#ffffff, #ececec 50%, #e0e0e0 51%, #f4f4f4); color: #333; font-size: 11px; font-weight: 400; text-shadow: 0 1px 0 #fff; margin: 0; }
+body.style-ro .tab:hover { background: linear-gradient(#ffffff, #eaf1fc 50%, #d8e5f8 51%, #f0f5fd); border-color: #5f86c9; color: #1d2738; }
+body.style-ro .tab.active { height: 20px; margin: 0; background: linear-gradient(#fff6d8, #f6e3a6 50%, #efd27c 51%, #f8e7b5); border-color: #b48a2a; color: #3d2a05; }
+body.style-ro .tab > svg.lucide { width: 13px; height: 13px; }
+
+/* botões: pílula branca com brilho, texto miúdo */
+body.style-ro :is(.primary, .ghost) {
+  height: 20px; padding: 0 12px; border-radius: 10px; font-size: 11px; font-weight: 400; color: #333;
+  background: linear-gradient(#ffffff 0%, #f1f1f1 50%, #e1e1e1 51%, #f3f3f3 100%);
+  border: 1px solid #9aa3b3; box-shadow: 0 1px 0 rgba(0, 0, 0, .08); text-shadow: 0 1px 0 #fff; gap: 5px;
+}
+body.style-ro :is(.primary, .ghost):hover { background: linear-gradient(#ffffff 0%, #eaf1fc 50%, #d6e4f8 51%, #eef4fd 100%); border-color: #5f86c9; color: #1d2738; }
+body.style-ro :is(.primary, .ghost):active { background: linear-gradient(#d6e0ef, #f1f5fb); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .2); }
+body.style-ro .primary { border-color: #6f8cc4; color: #1f3561; font-weight: 700; }
+body.style-ro :is(.primary, .ghost).sm { height: 18px; padding: 0 10px; font-size: 11px; }
+body.style-ro :is(.primary.wide, .primary.big-btn) { height: 24px; border-radius: 12px; }
+body.style-ro :is(.primary, .ghost) svg.lucide { width: 12px; height: 12px; }
+body.style-ro .primary.danger { color: #fff; border-color: #8f2222; background: linear-gradient(#f08a8a, #d84a4a 50%, #c03232 51%, #d65252); text-shadow: 0 -1px 0 rgba(0, 0, 0, .3); }
+
+/* ícones dentro de slots ovais (fora dos cabeçalhos de lista e das ações de mensagem) */
+body.style-ro .icon-btn:not(.sm) {
+  width: 30px; height: 22px; border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 30%, #f6f9fe 0%, #d3e0f3 60%, #bccfee 100%);
+  border: 1px solid #a3b7db; color: #2b4378; box-shadow: inset 0 -1px 0 rgba(80, 110, 170, .25);
+}
+body.style-ro .icon-btn:not(.sm) svg.lucide { width: 14px; height: 14px; stroke-width: 2.3; }
+body.style-ro .icon-btn:not(.sm):hover { background: radial-gradient(ellipse at 50% 30%, #ffffff 0%, #e2ebf8 60%, #c9d9f2 100%); border-color: var(--ro-gold); box-shadow: 0 0 0 1px rgba(217, 165, 49, .35), 0 0 6px rgba(242, 210, 122, .7); color: #1d2f57; }
+body.style-ro .icon-btn.on:not(.sm) { background: radial-gradient(ellipse at 50% 30%, #d9e7ff 0%, #8fb2ec 60%, #6a93d9 100%); border-color: #3e64ad; color: #fff; }
+body.style-ro .icon-btn.off:not(.sm) { background: radial-gradient(ellipse at 50% 30%, #fff0f0 0%, #f3c6c6 60%, #e8a9a9 100%); border-color: #c46a6a; color: #b02626; }
+body.style-ro .icon-btn.danger:not(.sm):hover { border-color: #c46a6a; color: #b02626; box-shadow: 0 0 6px rgba(220, 80, 80, .5); }
+body.style-ro :is(#viewHead, .group-card) .icon-btn:not(.sm) { background: radial-gradient(ellipse at 50% 30%, rgba(255, 255, 255, .5), rgba(255, 255, 255, .15)); border-color: rgba(255, 255, 255, .55); color: #fff; }
+body.style-ro :is(#viewHead, .group-card) .icon-btn:not(.sm):hover { color: #fff; background: rgba(255, 255, 255, .3); }
+body.style-ro #composer .icon-btn:not(.sm) { width: 28px; height: 20px; }
+
+/* controles da call: pílulas com ícone e nome, como os botões do cliente */
+body.style-ro #controls .ctl {
+  width: auto; height: 22px; padding: 0 10px; gap: 5px; border-radius: 11px; font: 400 11px/1 var(--font-ui); color: #333;
+  background: linear-gradient(#ffffff 0%, #f1f1f1 50%, #e1e1e1 51%, #f3f3f3 100%); border: 1px solid #9aa3b3; box-shadow: 0 1px 0 rgba(0, 0, 0, .08); text-shadow: 0 1px 0 #fff;
+}
+body.style-ro #controls .ctl span { display: inline; }
+body.style-ro #controls .ctl svg.lucide { width: 13px; height: 13px; color: #2b4378; }
+body.style-ro #controls .ctl:hover { background: linear-gradient(#ffffff 0%, #eaf1fc 50%, #d6e4f8 51%, #eef4fd 100%); border-color: #5f86c9; }
+body.style-ro #controls .ctl.on { background: linear-gradient(#eef4ff 0%, #c9dbf8 50%, #a9c4f0 51%, #c3d6f5 100%); border-color: #3e64ad; color: #1f3561; }
+body.style-ro #controls .ctl.on svg.lucide { color: #1f3561; }
+body.style-ro #controls .ctl:is(.off, .join.leave) { color: #fff; border-color: #8f2222; background: linear-gradient(#f08a8a, #d84a4a 50%, #c03232 51%, #d65252); text-shadow: 0 -1px 0 rgba(0, 0, 0, .3); }
+body.style-ro #controls .ctl.join { color: #fff; border-color: #2a6f31; background: linear-gradient(#9be0a1, #4fbb59 50%, #36a041 51%, #52b85b); text-shadow: 0 -1px 0 rgba(0, 0, 0, .3); font-weight: 700; padding: 0 14px; }
+body.style-ro #controls .ctl:is(.off, .join) svg.lucide { color: #fff; }
+html.discord-layout body.style-ro #controls { gap: 4px; padding: 6px 8px; background: linear-gradient(#f4f6fa, #e4e9f2); border-top: 1px solid #b9c6de; }
+
+/* slider azul com bolinha */
+body.style-ro input[type=range] { -webkit-appearance: none; appearance: none; height: 14px; background: none; }
+body.style-ro input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(#4f78c4, #8fb0e6); border: 1px solid #34589c; }
+body.style-ro input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 13px; height: 13px; margin-top: -4.5px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #ffffff, #c9d7ef 70%); border: 1px solid #34589c; box-shadow: 0 1px 1px rgba(0, 0, 0, .25); }
+
+/* barra de voz conectada: como a barra de HP */
+body.style-ro #voiceBar { background: linear-gradient(#ffffff, #eef2f9); border-top: 1px solid #b9c6de; color: #1d2738; }
+body.style-ro #voiceBar .vb-status { color: #1e7a28; }
+body.style-ro #voiceBar .vb-info::after { content: ""; display: block; height: 5px; margin-top: 4px; border-radius: 3px; background: linear-gradient(#7fd086, #3fae49 55%, #2f9a3a); border: 1px solid #2a6f31; }
+
+/* ícone do canal na faixa de título e o dourado do RPG legível no claro */
+body.style-ro #viewHead > svg.lucide, body.style-ro #viewHead #viewIcon svg.lucide { color: #fff; }
+body.style-ro .pc-rpg { color: #8a5d00; background: #fff6da; border-color: #e2c072; }
+body.style-ro .rpg-mini-line { color: #8a5d00; }

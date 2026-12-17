@@ -447,7 +447,7 @@ if ((settings.nsVersion || 0) < 5 || settings.noise === 'janja') {
   store.set('settings', settings);
 }
 // aparência (só deste PC) e plugins ligados
-const LOOK_DEFAULTS = { style: 'linear', theme: 'linear', accent: '', bg: '', dim: 50, blur: 0, glass: 25, font: 100, family: '', radius: '', compact: false, noAnim: false, noFx: false, css: '', themes: [], room: !isMobile };
+const LOOK_DEFAULTS = { style: 'linear', theme: 'linear', accent: '', bg: '', dim: 50, blur: 0, glass: 25, font: 100, family: '', radius: '', compact: false, noAnim: false, noFx: false, css: '', themes: [], room: !isMobile, mascot: false, mFrames: 0, mFps: 8, mSize: 100, mPos: 'right', mKey: true, mSplit: true, mBuiltin: true };
 settings.look = { ...LOOK_DEFAULTS, ...settings.look };
 // 3.0: o visual "Nítido" vira o padrão. Quem estava no padrão antigo (Bolha + tema Janja) passa uma vez;
 // quem escolheu outro estilo ou tema continua com o seu.
@@ -6628,11 +6628,25 @@ function stripResizer() {
 }
 
 // ----- interface do PC (estilo TeamSpeak): barra de ferramentas em cima, barra de status embaixo -----
+// No estilo Aventura os ícones ficam onde o Discord põe: controles da call embaixo do palco, voz e você no canto
+// de baixo à esquerda, amigos no topo da barra de servidores; sem barra de ferramentas nem barra de status.
+function applyDesktopLayout() {
+  if (isMobile) return;
+  window.__callTools ||= [...$('#controls').children];
+  const discord = look.style === 'ro';
+  document.documentElement.classList.toggle('discord-layout', discord);
+  $('#toolbar').hidden = discord;
+  $('#statusBar').hidden = discord;
+  if (discord) {
+    $('#controls').append(...window.__callTools);
+    $('#titlebar').insertBefore($('.tb-status'), $('#tbCheckUpdate'));
+  } else {
+    $('#toolbar').prepend(...window.__callTools); // os botões da call viram ferramentas
+    $('#statusBar').prepend($('.tb-status'));
+  }
+}
 if (!isMobile) {
-  $('#toolbar').hidden = false;
-  $('#statusBar').hidden = false;
-  $('#toolbar').prepend(...$('#controls').children); // os botões da call viram ferramentas
-  $('#statusBar').prepend($('.tb-status'));
+  applyDesktopLayout();
   $('#tbInvite').onclick = () => $('#btnInvite').click();
   $('#tbFriends').onclick = () => (VISIT ? window.desk.visit('dms') : dm?.open());
   $('#tbServer').onclick = () => $('#btnServer').click();
@@ -7816,8 +7830,12 @@ $('#lkScale').onchange = () =>
     })
     .then((i) => paintScale(i?.zoom));
 $('#lkStyle').onchange = () => {
+  const was = look.style;
   look.style = $('#lkStyle').value;
+  if (look.style === 'ro' && was !== 'ro') look.theme = 'ro'; // o Aventura vem com o tema dele (dá para trocar depois)
+  else if (was === 'ro' && look.style !== 'ro' && look.theme === 'ro') look.theme = 'linear';
   saveSettings();
+  fillLookForm();
   applyLook();
 };
 const THEMES = {
@@ -7829,6 +7847,7 @@ const THEMES = {
   oceano: { name: 'Oceano', accent: '#3aa8f0', bg: '#0c141c', panel: '#111c26', panel2: '#162330', panel3: '#1e2e3e', line: '#1b2a38', text: '#e2ecf5', muted: '#8aa0b4', faint: '#566a7c', input: '#0a1118', code: '#081016' },
   floresta: { name: 'Floresta', accent: '#4fd18b', bg: '#0f1712', panel: '#141f18', panel2: '#1a271f', panel3: '#223328', line: '#1f2d24', text: '#e3efe7', muted: '#8fa597', faint: '#5a6e61', input: '#0c140f', code: '#0a110d' },
   sakura: { name: 'Sakura', accent: '#ff6fb5', bg: '#1a1216', panel: '#22171d', panel2: '#2b1d25', panel3: '#382530', line: '#33222c', text: '#f5e6ee', muted: '#b096a4', faint: '#7a6170', input: '#160f13', code: '#130d11' },
+  ro: { name: 'Aventura', light: true, accent: '#3f6fc4', bg: '#8fb0d8', panel: '#fdfdfe', panel2: '#ffffff', panel3: '#e6ecf6', line: '#b9c6de', text: '#1d2738', muted: '#55657f', faint: '#8593aa', input: '#ffffff', code: '#eef3fa' },
   claro: { name: 'Claro', light: true, accent: '#e8640c', bg: '#e3e5e8', panel: '#f2f3f5', panel2: '#ffffff', panel3: '#e3e5e8', line: '#d4d7dc', text: '#1e1f22', muted: '#5c6370', faint: '#8a919c', input: '#ffffff', code: '#e8eaee' },
 };
 const FONT_FAMILIES = {
@@ -7868,7 +7887,7 @@ async function applyLook() {
     '--accent-2': mixHex(accent, t.light ? '#000000' : '#ffffff', 0.25),
     '--accent-soft': rgba(accent, 0.14),
     '--on-accent': isLight(accent) ? '#1a0d02' : '#ffffff',
-    '--font-ui': FONT_FAMILIES[look.family] || (look.style === 'bolha' || look.style === 'classico' ? '"Segoe UI", system-ui, sans-serif' : FONT_FAMILIES.inter),
+    '--font-ui': FONT_FAMILIES[look.family] || (look.style === 'ro' ? 'Tahoma, Verdana, "Segoe UI", sans-serif' : look.style === 'bolha' || look.style === 'classico' ? '"Segoe UI", system-ui, sans-serif' : FONT_FAMILIES.inter),
   };
   let tag = $('#lookVars');
   if (!tag) {
@@ -7885,6 +7904,8 @@ async function applyLook() {
   b.classList.toggle('no-anim', !!look.noAnim);
   b.classList.toggle('style-bolha', look.style === 'bolha');
   b.classList.toggle('style-linear', look.style !== 'bolha' && look.style !== 'classico');
+  b.classList.toggle('style-ro', look.style === 'ro');
+  applyDesktopLayout();
   b.classList.toggle('r-square', look.radius === 'square');
   b.classList.toggle('r-round', look.radius === 'round');
   b.classList.toggle('has-bg', !!look.bg);
@@ -7918,6 +7939,337 @@ async function applyLook() {
   }
   quick.textContent = look.css || '';
   document.head.append(quick); // sempre o último
+  applyMascot();
+  roCursorLoop();
+}
+// Aventura: a seta parada "respira" (quadros arrow0..5 em loop). Só o body muda; quem tem cursor
+// próprio (mãozinha nos botões, balão nos campos de texto) não é afetado.
+let roCursorTimer = 0;
+function roCursorLoop() {
+  const on = look.style === 'ro' && !look.noAnim && !isMobile;
+  clearTimeout(roCursorTimer);
+  roCursorTimer = 0;
+  document.body.style.cursor = '';
+  if (!on) return;
+  const frames = [0, 1, 2, 3, 4, 5].map((i) => {
+    new Image().src = `cursors/arrow${i}.png`; // pré-carrega para não piscar
+    return `url("cursors/arrow${i}.png") 0 0, auto`;
+  });
+  // gira uma vez (6 quadros) e fica parada ~1,5 s antes de girar de novo
+  let f = 0;
+  const tick = () => {
+    if (!document.hidden) {
+      f = (f + 1) % frames.length;
+      document.body.style.cursor = frames[f];
+    }
+    roCursorTimer = setTimeout(tick, f === 0 ? 1500 : 90);
+  };
+  roCursorTimer = setTimeout(tick, 1500);
+}
+// ----- mascote animado: uma tira de quadros lado a lado, tocando em loop num canto da tela -----
+let mascotCache = null; // { key, url, w, h, frames }
+let mascotJob = null; // { key, promise }: duas chamadas juntas usam o mesmo processamento
+function mascotImage() {
+  const key = `${mascotSource()}:${look.mascotV || 0}:${look.mKey}:${look.mSplit}:${look.mFrames}:${JSON.stringify(look.mOff || [])}`;
+  if (mascotCache?.key === key) return Promise.resolve(mascotCache);
+  if (mascotJob?.key !== key) mascotJob = { key, promise: buildMascot(key) };
+  return mascotJob.promise;
+}
+// tira já limpa e separada, sem os ajustes de posição (a janela de ajuste desenha em cima dela)
+let mascotBaseCache = null; // { key, canvas, frames }
+// de onde vem o mascote: a tira que a pessoa escolheu, ou a valquíria que já vem com o estilo Aventura
+const mascotSource = () => (look.mascot ? 'own' : look.style === 'ro' && look.mBuiltin !== false ? 'valquiria' : '');
+async function mascotBase() {
+  const src = mascotSource();
+  if (!src) return null;
+  const key = `${src}:${look.mascotV || 0}:${look.mKey}:${look.mSplit}:${look.mFrames}`;
+  if (mascotBaseCache?.key === key) return mascotBaseCache;
+  if (src === 'valquiria') {
+    // já vem recortada: 6 quadros do mesmo tamanho, cada um no lugar da folha original (o voo está nos quadros)
+    const img = await createImageBitmap(await (await fetch('mascots/valquiria.png')).blob());
+    const canvas = new OffscreenCanvas(img.width, img.height);
+    canvas.getContext('2d').drawImage(img, 0, 0);
+    mascotBaseCache = { key, canvas, frames: 6 };
+    return mascotBaseCache;
+  }
+  const blob = await blobGet('look:mascot');
+  if (!blob) return null;
+  const img = await createImageBitmap(blob);
+  const cv = new OffscreenCanvas(img.width, img.height);
+  const g = cv.getContext('2d');
+  g.drawImage(img, 0, 0);
+  if (look.mKey && g.getImageData(0, 0, 1, 1).data[3] === 255) { // só se a imagem não tiver transparência
+    // apaga a cor do canto de cima à esquerda (o fundo da imagem) e as quase iguais
+    const d = g.getImageData(0, 0, img.width, img.height);
+    const p = d.data;
+    const [r0, g0, b0] = [p[0], p[1], p[2]];
+    for (let i = 0; i < p.length; i += 4) {
+      const dist = Math.abs(p[i] - r0) + Math.abs(p[i + 1] - g0) + Math.abs(p[i + 2] - b0);
+      if (dist < 36) p[i + 3] = 0;
+      else if (dist < 60) p[i + 3] = Math.min(p[i + 3], Math.round(((dist - 36) / 24) * 255));
+    }
+    g.putImageData(d, 0, 0);
+  }
+  const split = look.mSplit !== false && splitSprites(g.getImageData(0, 0, img.width, img.height));
+  const canvas = split ? split.canvas : cv;
+  const frames = Math.max(1, Math.min(60, look.mFrames || split?.frames || Math.round(canvas.width / canvas.height) || 1));
+  mascotBaseCache = { key, canvas, frames };
+  return mascotBaseCache;
+}
+// monta a tira final: cada quadro com o ajuste de posição que a pessoa fez (look.mOff = [[dx, dy], ...])
+function composeMascot(base, offs) {
+  const { canvas, frames } = base;
+  const cw = Math.floor(canvas.width / frames);
+  const pad = Math.max(0, ...offs.flat().map(Math.abs));
+  const out = new OffscreenCanvas((cw + pad * 2) * frames, canvas.height + pad * 2);
+  const g = out.getContext('2d');
+  for (let f = 0; f < frames; f++) {
+    const [dx, dy] = offs[f] || [0, 0];
+    g.drawImage(canvas, f * cw, 0, cw, canvas.height, f * (cw + pad * 2) + pad + dx, pad + dy, cw, canvas.height);
+  }
+  return out;
+}
+async function buildMascot(key) {
+  const base = await mascotBase();
+  if (!base) return null;
+  const out = composeMascot(base, look.mOff || []);
+  if (mascotCache?.url) URL.revokeObjectURL(mascotCache.url);
+  mascotCache = { key, url: URL.createObjectURL(await out.convertToBlob({ type: 'image/png' })), w: out.width, h: out.height, frames: base.frames };
+  return mascotCache;
+}
+// ----- janela para ajustar a posição de cada quadro do mascote -----
+async function openMascotEditor() {
+  const base = await mascotBase().catch(() => null);
+  if (!base) return toast('Escolha uma tira de quadros primeiro');
+  const n = base.frames;
+  const cw = Math.floor(base.canvas.width / n);
+  const ch = base.canvas.height;
+  const offs = Array.from({ length: n }, (_, f) => [...((look.mOff || [])[f] || [0, 0])]);
+  const Z = Math.max(1, Math.min(3, Math.floor(420 / Math.max(cw, ch))));
+  const M = 24; // folga em volta para poder empurrar o quadro
+  const dlg = el('dialog', 'mascot-ed');
+  dlg.innerHTML = `<h2>Ajustar o mascote</h2>
+    <p class="muted">Arraste o boneco ou use as setas do teclado (Shift anda 5). O quadro anterior aparece clarinho por baixo para comparar.</p>
+    <div class="me-stage"><canvas></canvas></div>
+    <div class="me-row"><button type="button" class="ghost sm" data-a="prev">◀</button><b class="me-f"></b><button type="button" class="ghost sm" data-a="next">▶</button>
+      <button type="button" class="ghost sm" data-a="play">Tocar</button><span class="me-xy muted"></span>
+      <button type="button" class="ghost sm" data-a="zero">Zerar este</button><button type="button" class="ghost sm" data-a="zeroAll">Zerar todos</button></div>
+    <label class="check"><input type="checkbox" class="me-onion" checked> Mostrar o quadro anterior</label>
+    <menu><button type="button" class="ghost" data-a="cancel">Cancelar</button><button type="button" class="primary" data-a="save">Salvar</button></menu>`;
+  document.body.append(dlg);
+  const cv = dlg.querySelector('canvas');
+  cv.width = (cw + M * 2) * Z;
+  cv.height = (ch + M * 2) * Z;
+  const g = cv.getContext('2d');
+  g.imageSmoothingEnabled = false;
+  let cur = 0;
+  let playing = 0;
+  const drawFrame = (f, alpha) => {
+    const [dx, dy] = offs[f];
+    g.globalAlpha = alpha;
+    g.drawImage(base.canvas, f * cw, 0, cw, ch, (M + dx) * Z, (M + dy) * Z, cw * Z, ch * Z);
+    g.globalAlpha = 1;
+  };
+  const draw = () => {
+    g.clearRect(0, 0, cv.width, cv.height);
+    g.fillStyle = 'rgba(63,111,196,.35)';
+    g.fillRect(0, ((M + ch / 2) | 0) * Z, cv.width, 1); // cruz no meio, para ter referência
+    g.fillRect(((M + cw / 2) | 0) * Z, 0, 1, cv.height);
+    g.strokeStyle = 'rgba(200,60,60,.5)';
+    g.strokeRect(M * Z + 0.5, M * Z + 0.5, cw * Z, ch * Z);
+    if (!playing && dlg.querySelector('.me-onion').checked && n > 1) drawFrame((cur + n - 1) % n, 0.3);
+    drawFrame(cur, 1);
+    dlg.querySelector('.me-f').textContent = `Quadro ${cur + 1} de ${n}`;
+    dlg.querySelector('.me-xy').textContent = `x ${offs[cur][0]} · y ${offs[cur][1]}`;
+  };
+  const nudge = (dx, dy) => {
+    offs[cur][0] = Math.max(-M, Math.min(M, offs[cur][0] + dx));
+    offs[cur][1] = Math.max(-M, Math.min(M, offs[cur][1] + dy));
+    draw();
+  };
+  const stop = () => {
+    clearInterval(playing);
+    playing = 0;
+    dlg.querySelector('[data-a=play]').textContent = 'Tocar';
+  };
+  dlg.addEventListener('click', (e) => {
+    const a = e.target.closest('[data-a]')?.dataset.a;
+    if (!a) return;
+    if (a === 'prev' || a === 'next') {
+      stop();
+      cur = (cur + (a === 'next' ? 1 : n - 1)) % n;
+    } else if (a === 'play') {
+      if (playing) stop();
+      else {
+        playing = setInterval(() => ((cur = (cur + 1) % n), draw()), 1000 / (look.mFps || 8));
+        dlg.querySelector('[data-a=play]').textContent = 'Pausar';
+      }
+    } else if (a === 'zero') offs[cur] = [0, 0];
+    else if (a === 'zeroAll') offs.forEach((o) => (o[0] = o[1] = 0));
+    else if (a === 'save' || a === 'cancel') {
+      stop();
+      if (a === 'save') {
+        look.mOff = offs.some(([x, y]) => x || y) ? offs : [];
+        saveLook();
+      }
+      dlg.close();
+      return;
+    }
+    draw();
+  });
+  dlg.querySelector('.me-onion').onchange = draw;
+  dlg.addEventListener('keydown', (e) => {
+    const step = e.shiftKey ? 5 : 1;
+    const k = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+    if (!k || e.target.closest('input')) return;
+    e.preventDefault();
+    stop();
+    nudge(...k);
+  });
+  let drag = null;
+  cv.onpointerdown = (e) => {
+    stop();
+    cv.setPointerCapture(e.pointerId);
+    drag = { x: e.clientX, y: e.clientY, o: [...offs[cur]] };
+  };
+  cv.onpointermove = (e) => {
+    if (!drag) return;
+    const r = cv.getBoundingClientRect();
+    const s = cv.width / Z / r.width; // tela -> pixel do sprite
+    offs[cur] = [drag.o[0], drag.o[1]];
+    nudge(Math.round((e.clientX - drag.x) * s), Math.round((e.clientY - drag.y) * s));
+  };
+  cv.onpointerup = () => (drag = null);
+  dlg.addEventListener('close', () => {
+    stop();
+    setTimeout(() => dlg.remove(), 300);
+  });
+  draw();
+  openDialog(dlg);
+}
+// Tira com espaçamento torto: acha cada boneco pelas manchas de pixels (as grandes são os bonecos; faíscas e
+// pedaços soltos vão para o boneco mais perto), e monta uma tira nova com quadros do mesmo tamanho, cada um
+// alinhado pelos pés, para o boneco não pular entre os quadros.
+function splitSprites(d) {
+  const { width: W, height: H, data: px } = d;
+  const lab = new Int32Array(W * H).fill(-1);
+  const comps = [];
+  const stack = new Int32Array(W * H);
+  for (let start = 0; start < W * H; start++) {
+    if (lab[start] !== -1 || px[start * 4 + 3] < 24) continue;
+    const c = { n: 0, x0: W, y0: H, x1: 0, y1: 0, sx: 0, sy: 0 };
+    const id = comps.push(c) - 1;
+    let sp = 0;
+    stack[sp++] = start;
+    lab[start] = id;
+    while (sp) {
+      const i = stack[--sp];
+      const x = i % W;
+      const y = (i - x) / W;
+      c.n++;
+      c.sx += x;
+      c.sy += y;
+      if (x < c.x0) c.x0 = x;
+      if (x > c.x1) c.x1 = x;
+      if (y < c.y0) c.y0 = y;
+      if (y > c.y1) c.y1 = y;
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++) {
+          const nx = x + dx;
+          const ny = y + dy;
+          if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+          const j = ny * W + nx;
+          if (lab[j] === -1 && px[j * 4 + 3] >= 24) {
+            lab[j] = id;
+            stack[sp++] = j;
+          }
+        }
+    }
+  }
+  if (!comps.length) return null;
+  const big = Math.max(...comps.map((c) => c.n));
+  const mains = comps.map((c, i) => i).filter((i) => comps[i].n >= big * 0.3).sort((a, b) => comps[a].x0 - comps[b].x0);
+  if (mains.length < 2 || mains.length > 60) return null;
+  // cada mancha vai para o boneco cuja caixa está mais perto do centro dela
+  const owner = new Int32Array(comps.length);
+  comps.forEach((c, i) => {
+    const cx = c.sx / c.n;
+    const cy = c.sy / c.n;
+    let best = 0;
+    let bd = Infinity;
+    mains.forEach((m, f) => {
+      const b = comps[m];
+      const dx = Math.max(b.x0 - cx, 0, cx - b.x1);
+      const dy = Math.max(b.y0 - cy, 0, cy - b.y1);
+      const dd = dx * dx + dy * dy + (m === i ? -1 : 0);
+      if (dd < bd) {
+        bd = dd;
+        best = f;
+      }
+    });
+    owner[i] = bd > 24 * 24 ? -1 : best; // longe de todos os bonecos: sujeira da imagem, fica de fora
+  });
+  // cada quadro mantém o lugar que tinha na grade da tira (largura da imagem ÷ quadros): o deslocamento entre
+  // os quadros faz parte da animação (ex.: subir para nordeste e voltar), então não recentraliza nada
+  const pitch = W / mains.length;
+  const anchors = mains.map((m, f) => ({ x: Math.round(f * pitch), y: 0 }));
+  let l = 0;
+  let r = 0;
+  let t = 0;
+  let bt = 0;
+  comps.forEach((c, i) => {
+    if (owner[i] < 0) return;
+    const a = anchors[owner[i]];
+    l = Math.min(l, c.x0 - a.x);
+    r = Math.max(r, c.x1 - a.x);
+    t = Math.min(t, c.y0 - a.y);
+    bt = Math.max(bt, c.y1 - a.y);
+  });
+  const cw = r - l + 1;
+  const ch = bt - t + 1;
+  const n = mains.length;
+  const canvas = new OffscreenCanvas(cw * n, ch);
+  const og = canvas.getContext('2d');
+  const o = og.createImageData(cw * n, ch);
+  for (let i = 0; i < W * H; i++) {
+    const c = lab[i];
+    if (c < 0) continue;
+    const f = owner[c];
+    if (f < 0) continue;
+    const a = anchors[f];
+    const x = i % W;
+    const y = (i - x) / W;
+    const ox = f * cw + (x - a.x - l);
+    const oy = y - a.y - t;
+    const k = (oy * cw * n + ox) * 4;
+    o.data.set(px.subarray(i * 4, i * 4 + 4), k);
+  }
+  og.putImageData(o, 0, 0);
+  return { canvas, frames: n };
+}
+async function applyMascot() {
+  let box = $('#mascot');
+  const m = mascotSource() && (await mascotImage().catch((err) => (console.warn('mascote', err), null)));
+  if (!m) return box?.remove();
+  if (!box) {
+    box = el('div');
+    box.id = 'mascot';
+    box.setAttribute('aria-hidden', 'true');
+    document.body.append(box);
+  }
+  const frames = m.frames || 1;
+  const k = (look.mSize || 100) / 100;
+  const fw = (m.w / frames) * k;
+  const h = m.h * k;
+  box.dataset.pos = look.mPos || 'right';
+  Object.assign(box.style, {
+    width: fw + 'px',
+    height: h + 'px',
+    backgroundImage: `url("${m.url}")`,
+    backgroundSize: `${fw * frames}px ${h}px`,
+    animation: frames > 1 ? `mascotPlay ${frames / (look.mFps || 8)}s steps(${frames}) infinite` : 'none',
+  });
+  box.style.setProperty('--mx-total', `${-fw * frames}px`);
 }
 const saveLook = () => {
   saveSettings();
@@ -7949,14 +8301,28 @@ function fillLookForm() {
   $('#lkRadius').value = look.radius;
   $('#lkCompact').checked = look.compact;
   $('#lkNoAnim').checked = look.noAnim;
-  $('#lkStyle').value = ['bolha', 'classico'].includes(look.style) ? look.style : 'linear';
+  $('#lkStyle').value = ['bolha', 'classico', 'ro'].includes(look.style) ? look.style : 'linear';
   $('#lkNoFx').checked = look.noFx;
   $('#lkBgDel').hidden = !look.bg;
+  const hasMascot = !!mascotSource();
+  $('#lkMascotDel').hidden = !hasMascot;
+  $('#lkMascotOpts').hidden = !hasMascot;
+  $('#lkMascotEdit').hidden = !hasMascot;
+  $('#lkMascotBuiltin').checked = look.mBuiltin !== false;
+  $('#lkMascotBuiltinRow').hidden = look.style !== 'ro';
+  $('#lkMascotFrames').value = look.mFrames;
+  $('#lkMascotFps').value = look.mFps;
+  $('#lkMascotSize').value = look.mSize;
+  $('#lkMascotPos').value = look.mPos;
+  $('#lkMascotKey').checked = look.mKey;
+  $('#lkMascotSplit').checked = look.mSplit !== false;
   $('#lkBgOpts').hidden = !look.bg;
   renderLookLabels();
 }
 function renderLookLabels() {
   $('#lkDimVal').textContent = look.dim + '%';
+  $('#lkMascotFpsVal').textContent = look.mFps + ' quadros/s';
+  $('#lkMascotSizeVal').textContent = look.mSize + '%';
   $('#lkBlurVal').textContent = look.blur + 'px';
   $('#lkGlassVal').textContent = look.glass + '%';
   $('#lkFontVal').textContent = look.font + '%';
@@ -7992,6 +8358,36 @@ $('#lkAccentReset').onclick = () => {
   saveLook();
   fillLookForm();
 };
+$('#lkMascotBtn').onclick = () => $('#lkMascotFile').click();
+$('#lkMascotEdit').onclick = () => openMascotEditor();
+$('#lkMascotDel').onclick = () => {
+  if (!look.mascot) look.mBuiltin = false; // sem tira própria: o botão desliga a valquíria do Aventura
+  look.mascot = false;
+  look.mOff = [];
+  saveLook();
+  fillLookForm();
+};
+$('#lkMascotFile').onchange = async () => {
+  const file = $('#lkMascotFile').files[0];
+  $('#lkMascotFile').value = '';
+  if (!file?.type.startsWith('image/')) return;
+  if (file.size > 20 * 1024 * 1024) return toast('A imagem passa de 20 MB');
+  await blobPut('look:mascot', file); // fica só neste PC
+  look.mascot = true;
+  look.mascotV = Date.now();
+  look.mOff = []; // tira nova: os ajustes da antiga não servem
+  saveLook();
+  fillLookForm();
+};
+for (const [id, key, num] of [['#lkMascotFrames', 'mFrames', true], ['#lkMascotFps', 'mFps', true], ['#lkMascotSize', 'mSize', true], ['#lkMascotPos', 'mPos'], ['#lkMascotKey', 'mKey'], ['#lkMascotSplit', 'mSplit'], ['#lkMascotBuiltin', 'mBuiltin']]) {
+  $(id).addEventListener(id === '#lkMascotFps' || id === '#lkMascotSize' ? 'input' : 'change', () => {
+    const inp = $(id);
+    look[key] = inp.type === 'checkbox' ? inp.checked : num ? Number(inp.value) || 0 : inp.value;
+    saveLook();
+    if (key === 'mBuiltin') fillLookForm();
+    else renderLookLabels();
+  });
+}
 $('#lkBgBtn').onclick = () => $('#lkBgFile').click();
 $('#lkBgDel').onclick = () => {
   look.bg = '';
@@ -9727,7 +10123,13 @@ function renderServers() {
   add.title = 'Criar ou entrar em um servidor';
   add.append(icon('plus'));
   add.onclick = openNewServer;
-  box.replaceChildren(...nodes, add);
+  const home = el('button', 'srv home');
+  home.type = 'button';
+  home.title = 'Amigos e mensagens privadas';
+  home.append(el('span', 'srv-av'));
+  home.firstChild.append(icon('message-square'));
+  home.onclick = () => $('#btnFriends').click();
+  box.replaceChildren(home, el('span', 'srv-sep'), ...nodes, add);
 }
 // Clique direito no ícone do servidor: menu (como no Discord). Sair fica por último, separado e em vermelho,
 // e ainda pede confirmação dentro do app.

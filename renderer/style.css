@@ -1860,3 +1860,18 @@ html.bg *, html.bg *::before, html.bg *::after { animation-play-state: paused !i
 .bol-call-icon { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, #e3b341 18%, transparent); color: #e3b341; }
 .bol-call-icon svg { width: 28px; height: 28px; }
 .bol-call menu { justify-content: center; width: 100%; }
+
+/* mascote animado (Aparência): tira de quadros em loop num canto, sem atrapalhar cliques */
+#mascot { position: fixed; z-index: 40; pointer-events: none; background-repeat: no-repeat; background-position: 0 0; image-rendering: pixelated; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .35)); }
+#mascot[data-pos=right] { right: 18px; bottom: 14px; }
+#mascot[data-pos=left] { left: 70px; bottom: 120px; }
+#mascot[data-pos=top] { right: 18px; top: 44px; }
+@keyframes mascotPlay { to { background-position: var(--mx-total) 0; } }
+body.no-anim #mascot { animation: none !important; }
+html.mobile #mascot { display: none; }
+
+/* janela de ajuste do mascote */
+.mascot-ed .me-stage { display: grid; place-items: center; padding: 8px; border-radius: 8px; background: repeating-conic-gradient(rgba(127, 127, 127, .14) 0 25%, transparent 0 50%) 0 0 / 16px 16px; overflow: auto; max-height: 60vh; }
+.mascot-ed canvas { image-rendering: pixelated; cursor: move; touch-action: none; max-width: 100%; }
+.mascot-ed .me-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 10px 0 4px; }
+.mascot-ed .me-xy { min-width: 90px; font-variant-numeric: tabular-nums; }

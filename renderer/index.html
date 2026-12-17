@@ -7,6 +7,7 @@
   <title>janjahaters</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="linear.css">
+  <link rel="stylesheet" href="ro.css">
 </head>
 <body>
   <header id="titlebar">
@@ -636,6 +637,7 @@
               <option value="linear">Nítido: plano, denso e com um acento só (padrão)</option>
               <option value="bolha">Bolha: cantos redondos, mensagens em balões e animações com mola</option>
               <option value="classico">Clássico: o visual de antes (estilo TeamSpeak)</option>
+              <option value="ro">Aventura: janelas azuis de MMO clássico (estilo Ragnarok) e ícones no lugar do Discord</option>
             </select>
           </label>
           <h3>Tema</h3>
@@ -654,6 +656,29 @@
             <label>Escurecer <b id="lkDimVal"></b><input type="range" id="lkDim" min="0" max="90" step="5"></label>
             <label>Desfocar <b id="lkBlurVal"></b><input type="range" id="lkBlur" min="0" max="30"></label>
             <label>Transparência dos painéis <b id="lkGlassVal"></b><input type="range" id="lkGlass" min="0" max="80" step="5"></label>
+          </div>
+          <h3>Mascote animado</h3>
+          <p class="muted">Uma tira de quadros (PNG com os quadros lado a lado) que fica se mexendo num canto da tela. A que você escolher fica só no seu PC.</p>
+          <label class="check" id="lkMascotBuiltinRow"><input type="checkbox" id="lkMascotBuiltin"> Valquíria voando no estilo Aventura (quando você não escolheu outra)</label>
+          <div class="pf-media">
+            <button type="button" class="ghost sm" id="lkMascotBtn"><i data-icon="image"></i>Escolher tira de quadros</button>
+            <button type="button" class="ghost sm" id="lkMascotEdit">Ajustar posição dos quadros</button>
+            <button type="button" class="ghost sm" id="lkMascotDel" hidden>Tirar mascote</button>
+            <input type="file" id="lkMascotFile" accept="image/*" hidden>
+          </div>
+          <div id="lkMascotOpts">
+            <label>Quadros na tira <small class="muted">(0 = descobrir sozinho)</small><input type="number" id="lkMascotFrames" min="0" max="60"></label>
+            <label>Velocidade <b id="lkMascotFpsVal"></b><input type="range" id="lkMascotFps" min="2" max="20"></label>
+            <label>Tamanho <b id="lkMascotSizeVal"></b><input type="range" id="lkMascotSize" min="40" max="200" step="10"></label>
+            <label>Lugar
+              <select id="lkMascotPos">
+                <option value="right">Canto de baixo, à direita</option>
+                <option value="left">Canto de baixo, à esquerda</option>
+                <option value="top">Em cima, à direita</option>
+              </select>
+            </label>
+            <label class="check"><input type="checkbox" id="lkMascotKey"> Apagar a cor do fundo (para imagens sem transparência)</label>
+            <label class="check"><input type="checkbox" id="lkMascotSplit"> Separar os quadros sozinho (acha cada boneco sem cortar pedaços do vizinho)</label>
           </div>
           <h3>Texto e layout</h3>
           <label data-desk-only>Tamanho da interface <b id="lkScaleNow" class="muted small"></b>
