@@ -616,16 +616,6 @@
 
           <label>Volume desses sons <b id="stSfxVal"></b><input type="range" id="stSfxVol" min="0" max="150" step="5"></label>
 
-          <h3>Rede e estabilidade (Cloudflare / Anti-Ping)</h3>
-          <label>Modo de conexão da call e da stream
-            <select id="stNetMode">
-              <option value="auto">Automático (Recomendado · direto, e pela Cloudflare só se precisar)</option>
-              <option value="cloudflare">Sempre pelo servidor da Cloudflare (mais atraso; só se a conexão direta cair muito)</option>
-              <option value="p2p">Direto P2P (Sem servidor intermediário)</option>
-            </select>
-          </label>
-          <small class="muted">No <b>Automático</b> a call vai direto entre os PCs (menor atraso) e só passa pelo servidor da Cloudflare quando a conexão direta não funciona. Forçar o servidor não alivia o PC de quem transmite: para isso, use o modo PC Fraco / Anti-Ping.</small>
-          <label class="check"><input type="checkbox" id="stAntiPing" checked> Modo PC Fraco / Anti-Ping nas streams (prioriza a voz, destrava a CPU e divide o upload com vários espectadores)</label>
         </section>
 
         <!-- ===== Aparência ===== -->
@@ -843,14 +833,6 @@
           </select>
         </label>
       </div>
-      <label>Rota da conexão
-        <select id="sqNetMode">
-          <option value="auto">Automático (Recomendado · direto, e pela Cloudflare só se precisar)</option>
-          <option value="cloudflare">Sempre pelo servidor da Cloudflare (mais atraso; só se a conexão direta cair muito)</option>
-          <option value="p2p">Direto P2P (Sem servidor intermediário)</option>
-        </select>
-      </label>
-      <label class="check"><input type="checkbox" id="sqAntiPing" checked> Proteção Anti-Ping (prioriza sua voz na rede, alivia a CPU e divide o upload se vários amigos assistirem)</label>
       <label class="sq-rate">
         <span class="sq-rate-head">Taxa de bits <b id="sqRateVal"></b></span>
         <input type="range" id="sqRate" min="0" max="50" step="0.5">

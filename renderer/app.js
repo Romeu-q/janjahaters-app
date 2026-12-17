@@ -434,6 +434,10 @@ if ((settings.netVersion || 0) < 1) {
   settings.netVersion = 1;
 }
 if (typeof settings.antiPing !== 'boolean') settings.antiPing = true;
+// 3.4: com o servidor de stream na VPS, a escolha de rota e o Anti-Ping saíram da interface.
+// Todo mundo fica no Automático (direto, e pelo TURN só se a conexão direta falhar) com o Anti-Ping ligado.
+settings.netMode = 'auto';
+settings.antiPing = true;
 if (typeof settings.noise === 'boolean') settings.noise = settings.noise ? 'strong' : 'off'; // versão 1.0 guardava sim/não
 // v1.12: o DeepFilterNet3 deixou o mic ruim para a galera: todo mundo volta para o RNNoise (Forte).
 // v1.19: o DeepFilterNet3 saiu do app; quem ainda estava nele vai para o RNNoise.
@@ -2176,40 +2180,24 @@ function callNet() {
 function renderCallStatus() {
   const c = callNet();
   if (!c) return;
-  const modeTag = settings.netMode === 'cloudflare' ? 'Cloudflare' : settings.netMode === 'p2p' ? 'P2P' : 'Auto';
-  let text = `Voz (${modeTag})`;
+  let text = 'Voz';
   let cls = c.avg != null ? pingClass(c.avg) : 'good';
-  if (c.people === 1) text = `Só você (${modeTag})`;
+  if (c.people === 1) text = 'Só você';
   else if (c.bad) {
     text = c.bad === c.people - 1 ? 'Conectando…' : `Conectando com ${c.bad}`;
     if (cls === 'good') cls = 'ok';
   }
   $('#vbStatusText').textContent = text;
   const p = $('#vbPing');
-  p.textContent = c.avg != null ? c.avg + ' ms' : modeTag;
+  p.textContent = c.avg != null ? c.avg + ' ms' : '';
   p.className = 'ping ' + cls + (c.relay || settings.netMode === 'cloudflare' ? ' relay' : '');
-  p.style.cursor = 'pointer';
-  $('#vbStatusText').style.cursor = 'pointer';
-  const routeInfo = `Rota: ${NET_MODE_LABELS[settings.netMode] || 'Automático (Híbrido)'}${settings.antiPing !== false ? ' · Anti-Ping ativo' : ''} (clique para escolher)`;
-  p.title = c.avg != null ? `Ping médio: ${c.avg} ms (${c.people - 1 - c.bad} pessoa(s)${c.relay ? `, ${c.relay} via Cloudflare` : ''}) · ${routeInfo}` : routeInfo;
+  p.title = c.avg != null ? `Ping médio: ${c.avg} ms (${c.people - 1 - c.bad} pessoa(s)${c.relay ? `, ${c.relay} via servidor` : ''})` : '';
   $('#vbStatusText').title = p.title;
   $('#voiceBar').dataset.quality = cls;
   if (!isMobile) {
-    $('#sbVoice').textContent = `Conectado em ${channel(C.ch)?.name || ''} · ${c.people} na call · ${modeTag}${c.avg != null ? ` · ping ${c.avg} ms` : ''}${c.bad ? ` · conectando com ${c.bad}` : ''}`;
+    $('#sbVoice').textContent = `Conectado em ${channel(C.ch)?.name || ''} · ${c.people} na call${c.avg != null ? ` · ping ${c.avg} ms` : ''}${c.bad ? ` · conectando com ${c.bad}` : ''}`;
   }
 }
-function openNetQuickMenu(e) {
-  openMenu(e, [
-    el('div', 'ctx-head', 'Rota da conexão e Anti-Ping'),
-    menuItem(`Servidor Cloudflare${settings.netMode === 'cloudflare' ? '  ✓' : ''}`, 'globe', () => setNetMode('cloudflare')),
-    menuItem(`Automático (Híbrido)${settings.netMode === 'auto' ? '  ✓' : ''}`, 'zap', () => setNetMode('auto')),
-    menuItem(`Direto P2P${settings.netMode === 'p2p' ? '  ✓' : ''}`, 'users', () => setNetMode('p2p')),
-    el('div', 'ctx-sep'),
-    menuItem(`Proteção Anti-Ping (PC Fraco)${settings.antiPing !== false ? '  ✓' : ''}`, 'shield', () => setAntiPing(settings.antiPing === false)),
-  ]);
-}
-$('#vbPing')?.addEventListener('click', openNetQuickMenu);
-$('#vbStatusText')?.addEventListener('click', openNetQuickMenu);
 function paintNet() {
   $$('[data-ping]').forEach(paintPing);
   renderCallStatus();
@@ -7947,8 +7935,49 @@ async function applyLook() {
 }
 // Aventura: a seta parada "respira" (quadros arrow0..5 em loop). Só o body muda; quem tem cursor
 // próprio (mãozinha nos botões, balão nos campos de texto) não é afetado.
+// Aventura: nenhum hover mostra o cursor do Windows. Lê as regras de cursor de todas as folhas de estilo e cria,
+// para cada uma, a versão do Aventura: clicáveis (pointer, grab, move, redimensionar...) viram a mãozinha (e a
+// segunda mãozinha ao pressionar), texto vira o balão, e o resto herda a seta animada do body.
+let roCursorSheetDone = false;
+function ensureRoCursorSheet() {
+  if (roCursorSheetDone) return;
+  roCursorSheetDone = true;
+  const HAND = 'url("cursors/point0.png") 1 2, pointer';
+  const HAND_DOWN = 'url("cursors/point1.png") 1 2, pointer';
+  const TEXT = 'url("cursors/text.png") 11 22, text';
+  const out = [];
+  const walk = (rules) => {
+    for (const r of rules) {
+      if (r.cssRules && !(r instanceof CSSStyleRule)) {
+        walk(r.cssRules); // @media, @supports, @layer
+        continue;
+      }
+      const cur = r.style?.cursor;
+      if (!cur || cur.includes('url(') || cur === 'inherit') continue;
+      const sels = r.selectorText
+        .split(/,(?![^(]*\))/)
+        .map((x) => x.trim())
+        .filter((x) => x && !x.includes('::'));
+      if (!sels.length) continue;
+      const sel = `body.style-ro :is(${sels.join(', ')})`;
+      if (cur === 'text' || cur === 'vertical-text') out.push(`${sel} { cursor: ${TEXT} !important; }`);
+      else if (/^(default|auto|not-allowed|no-drop|none)$/.test(cur)) out.push(`${sel} { cursor: inherit !important; }`);
+      else out.push(`${sel} { cursor: ${HAND} !important; }`, `${sel}:active { cursor: ${HAND_DOWN} !important; }`);
+    }
+  };
+  for (const sh of document.styleSheets) {
+    try {
+      walk(sh.cssRules);
+    } catch {} // folha de outra origem: não dá para ler
+  }
+  const st = el('style');
+  st.id = 'roCursors';
+  st.textContent = out.join('\n');
+  document.head.append(st);
+}
 let roCursorTimer = 0;
 function roCursorLoop() {
+  if (look.style === 'ro') ensureRoCursorSheet();
   const on = look.style === 'ro' && !noMotion() && !isMobile;
   clearTimeout(roCursorTimer);
   roCursorTimer = 0;
