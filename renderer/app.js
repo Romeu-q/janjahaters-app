@@ -9666,11 +9666,17 @@ function renderMobileNav() {
 
 // ============================================================ entrada
 function parseCode(s) {
+  // aceita código puro ou link inteiro (…/janjahaters-app/#JANJA-…, janjahaters://join/JANJA-…)
   const k = String(s || '')
+    .trim()
+    .split(/[\/#?=]/)
+    .filter(Boolean)
+    .pop() || '';
+  const clean = k
     .toUpperCase()
-    .replace(/^\s*(JANJA|TOCA)/, '')
-    .replace(/[^A-Z0-9]/g, '');
-  return k.length >= 16 ? k : null;
+    .replace(/[^A-Z0-9]/g, '')
+    .replace(/^(JANJA|TOCA)/, '');
+  return clean.length >= 16 ? clean : null;
 }
 function newKey() {
   const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
